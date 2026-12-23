@@ -28,7 +28,7 @@ jobs:
           python3 Tests/server_test.py
       - name: Serverlog
         if: always()
-        run: docker logs jellyfin 2>&1 | grep -iE "buecher|bücher|\[ERR\]|\[FTL\]" | tail -60 || true
+        run: docker logs jellyfin 2>&1 | grep -iE -A6 "Open Library|\[ERR\]|\[FTL\]|Loaded plugin: D" | cut -c1-600 | tail -120 || true
       # Eine neue Versionsnummer in der csproj erzeugt automatisch ein Release.
       - name: Veröffentlichen
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -6,6 +6,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Providers;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Buecher.OpenLibrary;
 
@@ -18,8 +19,11 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
     private readonly OpenLibraryClient _client;
     private readonly IHttpClientFactory _httpClientFactory;
 
-    public OpenLibraryProvider(OpenLibraryClient client, IHttpClientFactory httpClientFactory)
+    private readonly ILogger<OpenLibraryProvider> _logger;
+
+    public OpenLibraryProvider(OpenLibraryClient client, IHttpClientFactory httpClientFactory, ILogger<OpenLibraryProvider> logger)
     {
+        _logger = logger;
         _client = client;
         _httpClientFactory = httpClientFactory;
     }
@@ -143,7 +147,17 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
             return null;
         }
 
-        var match = Pick(await _client.SearchAsync(title.Split(':')[0], author, ct).ConfigureAwait(false), title, author);
+        var hits = await _client.SearchAsync(title.Split(':')[0], author, ct).ConfigureAwait(false);
+        var match = Pick(hits, title, author);
+        if (match is null)
+        {
+            _logger.LogInformation(
+                "Open Library: kein passender Treffer für {Title} von {Author}, gefunden: {Hits}",
+                title,
+                author,
+                string.Join("; ", hits.Take(8).Select(h => $"{h.Title} ({string.Join(", ", h.Authors.Take(2))})")));
+        }
+
         if (match is null || await _client.ByIdAsync(match.EditionId, ct).ConfigureAwait(false) is not { } found)
         {
             return null;

@@ -63,7 +63,7 @@ const string edition="{\"key\":\"/books/OL25726767M\",\"title\":\"Harry Potter a
 const string work="{\"title\":\"x\",\"authors\":[{\"author\":{\"key\":\"/authors/OL23919A\"}}],\"subjects\":[\"Fantasy\",\"Magic\",\"MAGIA\",\"Juvenile fiction\"]}";
 const string search="{\"docs\":[{\"title\":\"Harry Potter Collection\",\"author_name\":[\"J. K. Rowling\"],\"cover_edition_key\":\"OL1M\"},{\"title\":\"Harry Potter and the Philosopher's Stone\",\"author_name\":[\"J. K. Rowling\"],\"first_publish_year\":1997,\"editions\":{\"docs\":[{\"key\":\"/books/OL25726767M\",\"title\":\"Harry Potter and the Sorcerer's Stone\"}]}}]}";
 var calls=new List<string>(); var net2=new Fake(u=>{calls.Add(u);return u.Contains("search.json")?search:u.Contains("/authors/")?"{\"name\":\"J. K. Rowling\"}":u.Contains("/works/")?work:edition;});
-var ol=new OpenLibraryProvider(new OpenLibraryClient(net2),net2);
+var ol=new OpenLibraryProvider(new OpenLibraryClient(net2),net2,Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenLibraryProvider>.Instance);
 m=await ol.GetMetadata(new BookInfo{Path="/x/a.pdf",Name="x",ProviderIds={["ISBN"]="9780747532699"}},default);
 Eq("ol isbn",$"{m.Item?.Name}|{m.Item?.SeriesName}|{m.Item?.IndexNumber}|{m.Item?.ProductionYear}|{string.Join(",",m.Item?.Genres??[])}|{m.People?[0].Name}|{m.Item?.Overview?.Length>40}","Harry Potter and the Philosopher's Stone|Harry Potter|1|1997|Fantasy,Children's Fiction|J. K. Rowling|True");
 var en=Epub("J. K. Rowling/en.epub","<dc:title>Harry Potter and the Philosopher's Stone</dc:title><dc:creator>J. K. Rowling</dc:creator><dc:language>en</dc:language>");
