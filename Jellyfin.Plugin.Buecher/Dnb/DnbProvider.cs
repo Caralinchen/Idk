@@ -138,7 +138,15 @@ public class DnbProvider : IRemoteMetadataProvider<Book, BookInfo>, IHasOrder
         // Jellyfin reicht ISBN und Autor aus dem EPUB beim ersten Scan nicht weiter, daher selbst lesen.
         var epub = EpubInfo.TryRead(info.Path);
         info.TryGetProviderId("ISBN", out var known);
-        if ((IsbnTools.Normalize(known) ?? epub?.Isbn) is { } isbn)
+        var isbn = IsbnTools.Normalize(known) ?? epub?.Isbn;
+
+        // Fremdsprachige Bücher übernimmt Open Library, sonst käme hier die deutsche Übersetzung.
+        if (BookLanguage.IsGerman(epub?.Language, isbn) == false)
+        {
+            return null;
+        }
+
+        if (isbn is not null)
         {
             var hit = (await _client.ByIsbnAsync(isbn, ct).ConfigureAwait(false)).MaxBy(Quality);
             if (hit is not null)

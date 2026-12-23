@@ -21,7 +21,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public override string Name => "Deutsche Bücher";
 
-    public override string Description => "Buchreihen erkennen und Metadaten der Deutschen Nationalbibliothek laden.";
+    public override string Description => "Buchreihen erkennen und Metadaten von der Deutschen Nationalbibliothek und Open Library laden.";
 
     public override Guid Id => Guid.Parse("3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14");
 

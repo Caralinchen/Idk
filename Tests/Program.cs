@@ -1,5 +1,5 @@
 using System.IO.Compression; using System.Net; using System.Text; using System.Xml.Linq;
-using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
+using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.OpenLibrary; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
 using MediaBrowser.Controller.Entities; using MediaBrowser.Controller.Providers; using MediaBrowser.Model.Entities;
 int ok=0, bad=0;
 void Eq(string what, object? got, object? want){ if(Equals(got,want)) ok++; else {bad++; Console.WriteLine($"FEHLER {what}: '{got}' statt '{want}'");} }
@@ -54,6 +54,23 @@ Eq("suche",(await prov.GetSearchResults(new BookInfo{Name="Die Rache der Zwerge"
 var b=new Book{Path=z3,Name="Die Rache der Zwerge",SeriesName="Die Zwerge"}; Eq("apply",SeriesProvider.Apply(b,root,new PluginConfiguration()),true); Eq("sort",$"{b.SeriesName}|{b.IndexNumber}|{b.ForcedSortName}","Die Zwerge|3|Die Zwerge 003 Die Rache der Zwerge"); Eq("stabil",SeriesProvider.Apply(b,root,new PluginConfiguration()),false);
 Epub("Markus Heitz/Oneiros.epub","<dc:creator>Markus Heitz</dc:creator>"); Epub("Markus Heitz/Exkarnation.epub","<dc:creator>Markus Heitz</dc:creator>");
 b=new Book{Path=Path.Combine(root,"Markus Heitz/Oneiros.epub"),Name="Oneiros",SeriesName="Markus Heitz"}; SeriesProvider.Apply(b,root,new PluginConfiguration()); Eq("autor ist keine reihe",b.SeriesName,null);
+// Englische Bücher
+Eq("sprache isbn",BookLanguage.IsGerman("en","9783551551672"),true); Eq("sprache en",BookLanguage.IsGerman("en-GB",null),false); Eq("sprache de",BookLanguage.IsGerman("de",null),true); Eq("sprache isbn en",BookLanguage.IsGerman(null,"9780747532699"),false); Eq("sprache unklar",BookLanguage.IsGerman(null,null),null);
+S("A/The Fifth Elephant (Discworld, Book 24).epub",false,"Discworld|24|The Fifth Elephant"); S("A/Discworld/Book 3 - Equal Rites.epub",false,"Discworld|3|Equal Rites"); S("A/The Notebook 2.epub",false,null);
+Eq("reihe ol",OpenLibraryBook.ParseSeries("Harry Potter, #1"),((string?)"Harry Potter",(int?)1)); Eq("reihe ol2",OpenLibraryBook.ParseSeries("Discworld ; bk. 3"),((string?)"Discworld",(int?)3)); Eq("reihe ol3",OpenLibraryBook.ParseSeries("Penguin Classics no. 12"),((string?)null,(int?)null)); Eq("reihe ol4",OpenLibraryBook.ParseSeries("A Novel"),((string?)null,(int?)null));
+Eq("beschreibung",OpenLibraryBook.CleanDescription("A **great** book about [whales](http://x) and the wide sea.\r\n\r\n([source][1])\r\n\r\n----------\r\nAlso contained in: X\r\n\r\n[1]: http://y"),"A great book about whales and the wide sea.");
+const string edition="{\"key\":\"/books/OL25726767M\",\"title\":\"Harry Potter and the Philosopher's Stone\",\"publishers\":[\"Bloomsbury Publishing\"],\"series\":[\"Harry Potter, #1\"],\"covers\":[7355968,-1],\"isbn_13\":[\"9780747532699\"],\"languages\":[{\"key\":\"/languages/eng\"}],\"publish_date\":\"1997\",\"works\":[{\"key\":\"/works/OL82563W\"}],\"description\":{\"type\":\"/type/text\",\"value\":\"An invented description that is long enough to be used here.\"}}";
+const string work="{\"title\":\"x\",\"authors\":[{\"author\":{\"key\":\"/authors/OL23919A\"}}],\"subjects\":[\"Fantasy\",\"Magic\",\"MAGIA\",\"Juvenile fiction\"]}";
+const string search="{\"docs\":[{\"title\":\"Harry Potter Collection\",\"author_name\":[\"J. K. Rowling\"],\"cover_edition_key\":\"OL1M\"},{\"title\":\"Harry Potter and the Philosopher's Stone\",\"author_name\":[\"J. K. Rowling\"],\"first_publish_year\":1997,\"editions\":{\"docs\":[{\"key\":\"/books/OL25726767M\",\"title\":\"Harry Potter and the Sorcerer's Stone\"}]}}]}";
+var calls=new List<string>(); var net2=new Fake(u=>{calls.Add(u);return u.Contains("search.json")?search:u.Contains("/authors/")?"{\"name\":\"J. K. Rowling\"}":u.Contains("/works/")?work:edition;});
+var ol=new OpenLibraryProvider(new OpenLibraryClient(net2),net2);
+m=await ol.GetMetadata(new BookInfo{Path="/x/a.pdf",Name="x",ProviderIds={["ISBN"]="9780747532699"}},default);
+Eq("ol isbn",$"{m.Item?.Name}|{m.Item?.SeriesName}|{m.Item?.IndexNumber}|{m.Item?.ProductionYear}|{string.Join(",",m.Item?.Genres??[])}|{m.People?[0].Name}|{m.Item?.Overview?.Length>40}","Harry Potter and the Philosopher's Stone|Harry Potter|1|1997|Fantasy,Children's Fiction|J. K. Rowling|True");
+var en=Epub("J. K. Rowling/en.epub","<dc:title>Harry Potter and the Philosopher's Stone</dc:title><dc:creator>J. K. Rowling</dc:creator><dc:language>en</dc:language>");
+m=await ol.GetMetadata(new BookInfo{Path=en,Name="x"},default); Eq("ol titel",m.Item?.ProviderIds["OpenLibraryEdition"],"OL25726767M");
+m=await prov.GetMetadata(new BookInfo{Path=en,Name="x"},default); Eq("dnb laesst englisch aus",m.HasMetadata,false);
+calls.Clear(); m=await ol.GetMetadata(new BookInfo{Path=hp,Name="x"},default); Eq("ol laesst deutsch aus",$"{m.HasMetadata}{calls.Count}","False0");
+b=new Book{Name="x"}; b.SetProviderId("OpenLibraryEdition","OL25726767M"); var im=(await new OpenLibraryImageProvider(new OpenLibraryClient(net2),net2).GetImages(b,default)).ToList(); Eq("cover",$"{im.Count}{im[0].Url}","1https://covers.openlibrary.org/b/id/7355968-L.jpg");
 var asm=typeof(Plugin).Assembly; Eq("configseite",asm.GetManifestResourceNames().Contains("Jellyfin.Plugin.Buecher.Configuration.configPage.html"),true);
 foreach(var t in asm.GetTypes()) _=t.GetInterfaces();
 Console.WriteLine($"{ok} ok, {bad} Fehler"); Console.WriteLine(string.Join("\n",asm.GetReferencedAssemblies().Where(a=>a.Name!.StartsWith("Media")||a.Name.StartsWith("Jelly")))); Directory.Delete(root,true);

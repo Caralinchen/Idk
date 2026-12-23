@@ -6,8 +6,8 @@ changelog = pathlib.Path("CHANGELOG.md").read_text("utf-8").split("\n## ")[1].sp
 info = {
     "guid": "3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14",
     "name": "Deutsche Bücher",
-    "overview": "Bücherseite mit Reader, Buchreihen und deutsche Metadaten",
-    "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt Metadaten der Deutschen Nationalbibliothek.",
+    "overview": "Bücherseite mit Reader, Buchreihen und Metadaten",
+    "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
     "owner": repo.split("/")[0],
     "category": "Books",
 }

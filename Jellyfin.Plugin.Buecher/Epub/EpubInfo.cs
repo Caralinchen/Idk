@@ -6,7 +6,7 @@ using System.Xml.Linq;
 namespace Jellyfin.Plugin.Buecher.Epub;
 
 /// <summary>Die Angaben aus einer EPUB-Datei, die das Plugin braucht.</summary>
-public sealed record EpubInfo(string? Title, IReadOnlyList<string> Authors, string? Isbn, string? Series, decimal? Volume)
+public sealed record EpubInfo(string? Title, IReadOnlyList<string> Authors, string? Isbn, string? Series, decimal? Volume, string? Language)
 {
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
 
@@ -66,7 +66,8 @@ public sealed record EpubInfo(string? Title, IReadOnlyList<string> Authors, stri
             opf.Descendants(Dc + "creator").Select(e => TextTools.NaturalName(e.Value)).Where(n => n.Length > 0).ToList(),
             opf.Descendants(Dc + "identifier").Select(e => IsbnTools.Normalize(e.Value)).FirstOrDefault(i => i is not null),
             string.IsNullOrEmpty(series) ? null : series,
-            volume);
+            volume,
+            opf.Descendants(Dc + "language").FirstOrDefault()?.Value.Trim());
     }
 
     private static decimal? ParseNumber(string? text)

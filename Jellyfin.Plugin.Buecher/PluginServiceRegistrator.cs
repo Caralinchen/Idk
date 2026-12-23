@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.Buecher.Dnb;
+using Jellyfin.Plugin.Buecher.OpenLibrary;
 using Jellyfin.Plugin.Buecher.Reading;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
@@ -12,6 +13,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<DnbClient>();
+        serviceCollection.AddSingleton<OpenLibraryClient>();
         serviceCollection.AddSingleton<ProgressStore>();
     }
 }

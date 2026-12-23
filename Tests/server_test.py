@@ -40,13 +40,15 @@ call("Library/VirtualFolders?name=Buecher&collectionType=books&refreshLibrary=tr
 query = f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book&fields=People,Genres,Overview,SortName,ProviderIds"
 def ready():
     items = call(query)["Items"]
-    return items if len(items) == 2 and all(i.get("IndexNumber") and i.get("SeriesName") for i in items) else None
+    found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
+    # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
+    done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
+    return items if len(items) == 5 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+deadline = time.time() + 90
 try:
     books = wait("Bücher mit Reihe", ready)
 finally:
-    print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
-assert {(b["SeriesName"], b["IndexNumber"]) for b in books} == {("Harry Potter", 1), ("Testreihe", 3)}
-
+    print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Cover": "Primary" in i.get("ImageTags", {}), "Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
 book = books[0]["Id"]
 assert call(f"Items/{book}/File")[:2] == b"PK"
 call(f"Buecher/Lesestand/{book}", "PUT", {"Position": "epubcfi(/6/2)", "Percent": 42.5})

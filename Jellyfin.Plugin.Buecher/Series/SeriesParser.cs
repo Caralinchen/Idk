@@ -9,7 +9,7 @@ public sealed record SeriesInfo(string Series, decimal Volume, string? Title);
 /// <summary>Erkennt Reihe und Band aus Datei- und Ordnernamen.</summary>
 public static partial class SeriesParser
 {
-    private const string Word = @"(?:Band|Bd\.?|Teil|Buch|Volume|Vol\.?|Nr\.?|Folge|\#)";
+    private const string Word = @"(?:Band|Bd\.?|Teil|Buch|Book|Part|Volume|Vol\.?|Nr\.?|Folge|\#)";
     private const string Num = @"(?<n>[0-9]{1,3}(?:[.,][0-9])?)(?![0-9])";
 
     /// <summary>Wertet einen Pfad relativ zum Bibliotheksordner aus.</summary>
