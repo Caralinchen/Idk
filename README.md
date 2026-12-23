@@ -71,6 +71,7 @@ Bücher und Lesestand bleiben auf deinem Server. Für die Metadaten schickt das 
 - Zum Lesen muss der Server erreichbar sein.
 - Für deutsche Bücher lädt das Plugin keine Cover. Sie kommen aus dem EPUB oder von anderen Anbietern.
 - Ohne ISBN braucht die automatische Suche einen Autor im EPUB. Andere Bücher lassen sich über "Identifizieren" zuordnen.
+- Weicht der Titel im Katalog ab, etwa "Nineteen Eighty-Four" statt "1984", hilft nur die ISBN im EPUB oder "Identifizieren".
 - Der Reader wurde bisher nur in Chrome getestet, nicht in Safari oder Firefox.
 
 ## KI-Hinweis
