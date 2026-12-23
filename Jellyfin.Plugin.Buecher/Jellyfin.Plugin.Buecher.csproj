@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.1.0.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration/configPage.html" />
+    <EmbeddedResource Include="Web/**/*" LogicalName="Web/%(Filename)%(Extension)" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Normaler Build: Jellyfin-Pakete von NuGet -->
+  <ItemGroup Condition="'$(JellyfinDllDir)' == ''">
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- Offline-Build: dotnet build -p:JellyfinDllDir=/pfad/zu/den/jellyfin-dlls -->
+  <ItemGroup Condition="'$(JellyfinDllDir)' != ''">
+    <Reference Include="$(JellyfinDllDir)/MediaBrowser.*.dll" Private="false" />
+    <Reference Include="$(JellyfinDllDir)/Jellyfin.*.dll" Private="false" />
+  </ItemGroup>
+</Project>

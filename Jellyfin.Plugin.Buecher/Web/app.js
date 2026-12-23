@@ -1,0 +1,215 @@
+import { openReader } from './reader.js?v=1.1.0';
+
+export const base = location.pathname.replace(/\/Buecher\/?$/i, '') + '/';
+const app = document.getElementById('app');
+const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const state = { token: null, user: null, books: [], progress: {}, query: '', sort: read('buecher_sort') || 'titel' };
+
+export function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
+export function write(key, value) { try { localStorage.setItem(key, value); } catch { /* privater Modus */ } }
+
+export function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+        else if (k in node && k !== 'list') node[k] = v;
+        else node.setAttribute(k, v === true ? '' : v);
+    }
+    node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+    return node;
+}
+
+function deviceId() {
+    let id = read('buecher_device');
+    if (!id) { id = 'buecher-' + Math.random().toString(36).slice(2); write('buecher_device', id); }
+    return id;
+}
+
+export async function api(path, options = {}) {
+    const auth = `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.1.0"` + (state.token ? `, Token="${state.token}"` : '');
+    const headers = { Authorization: auth };
+    if (options.json !== undefined) { headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(options.json); }
+    const response = await fetch(base + path, { ...options, headers });
+    if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
+    return response;
+}
+
+// Anmeldung: vorhandene Jellyfin-Anmeldung im selben Browser übernehmen, sonst nachfragen.
+async function start() {
+    const tokens = [read('buecher_token')];
+    try { tokens.push(...(JSON.parse(read('jellyfin_credentials') || '{}').Servers || []).map(s => s.AccessToken)); } catch { /* egal */ }
+    for (const token of tokens.filter(Boolean)) {
+        state.token = token;
+        try { state.user = await (await api('Users/Me')).json(); return load(); } catch (e) {
+            if (e.status !== 401 && e.status !== 403) return fail('Der Jellyfin-Server antwortet nicht.');
+        }
+    }
+    state.token = null;
+    login();
+}
+
+function login(message) {
+    const name = el('input', { name: 'user', autocomplete: 'username', autocapitalize: 'none', required: true });
+    const password = el('input', { name: 'password', type: 'password', autocomplete: 'current-password' });
+    app.replaceChildren(el('form', {
+        className: 'login',
+        onsubmit: async e => {
+            e.preventDefault();
+            try {
+                const r = await (await api('Users/AuthenticateByName', { method: 'POST', json: { Username: name.value, Pw: password.value } })).json();
+                state.token = r.AccessToken; state.user = r.User; write('buecher_token', r.AccessToken);
+                load();
+            } catch (err) { login(err.status === 401 ? 'Name oder Passwort stimmt nicht.' : 'Anmelden hat nicht geklappt. Läuft der Server?'); }
+        }
+    }, el('h1', {}, 'Bücher'), el('label', {}, 'Jellyfin-Name', name), el('label', {}, 'Passwort', password),
+    message && el('p', { className: 'err', role: 'alert' }, message), el('button', { className: 'btn main' }, 'Anmelden')));
+    name.focus();
+}
+
+function fail(text) {
+    app.replaceChildren(el('div', { className: 'hint' }, el('p', {}, text), el('button', { className: 'btn', onclick: () => location.reload() }, 'Neu laden')));
+}
+
+async function load() {
+    app.replaceChildren(el('p', { className: 'hint' }, 'Bücher werden geladen …'));
+    try {
+        const query = `Items?userId=${state.user.Id}&recursive=true&includeItemTypes=Book&fields=People,Genres,Overview,SortName,DateCreated&enableTotalRecordCount=false`;
+        const [items, progress] = await Promise.all([api(query).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json())]);
+        state.progress = progress;
+        state.books = items.Items.map(i => {
+            const authors = (i.People || []).filter(p => p.Type === 'Author').map(p => p.Name);
+            // Jellyfin trägt manchmal den Autorenordner als Reihe ein.
+            const series = i.SeriesName && !authors.some(a => collator.compare(a, i.SeriesName) === 0) ? i.SeriesName : null;
+            return { id: i.Id, title: i.Name, authors, series, volume: i.IndexNumber ?? null, genres: i.Genres || [], text: i.Overview, year: i.ProductionYear,
+                sort: i.SortName || i.Name, added: i.DateCreated || '', cover: i.ImageTags?.Primary, played: !!i.UserData?.Played,
+                find: [i.Name, i.SeriesName, ...authors, ...(i.Genres || [])].join(' ').toLocaleLowerCase('de') };
+        });
+        shell();
+    } catch { fail('Die Bücher konnten nicht geladen werden.'); }
+}
+
+const views = [['', 'Übersicht'], ['autoren', 'Autoren'], ['reihen', 'Reihen'], ['genres', 'Genres']];
+let main, nav;
+
+function shell() {
+    main = el('main'); nav = el('nav', { 'aria-label': 'Ansichten' });
+    const search = el('input', { type: 'search', placeholder: 'Titel, Autor, Reihe', 'aria-label': 'Bücher suchen', value: state.query,
+        oninput: e => { state.query = e.target.value; render(); } });
+    app.replaceChildren(el('header', {}, el('div', { className: 'bar' }, el('h1', {}, 'Bücher'), search), nav), main);
+    render();
+}
+
+const byVolume = (a, b) => (a.volume ?? 1e9) - (b.volume ?? 1e9) || collator.compare(a.title, b.title);
+const surname = n => n.trim().split(/\s+/).pop();
+const sorts = {
+    titel: ['Titel', (a, b) => collator.compare(a.sort, b.sort)],
+    autor: ['Autor', (a, b) => collator.compare(surname(a.authors[0] || 'zzz'), surname(b.authors[0] || 'zzz')) || collator.compare(a.sort, b.sort)],
+    neu: ['Neu hinzugefügt', (a, b) => b.added.localeCompare(a.added)]
+};
+
+function route() {
+    const [view = '', name] = location.hash.replace(/^#\/?/, '').split('/');
+    try { return { view, name: name && decodeURIComponent(name) }; } catch { return { view }; }
+}
+
+function group(key) {
+    const map = new Map();
+    for (const b of state.books) for (const k of [b[key]].flat()) if (k) map.set(k, [...(map.get(k) || []), b]);
+    return map;
+}
+
+function render() {
+    const { view, name } = route();
+    nav.replaceChildren(...views.map(([v, label]) => el('a', { href: '#/' + v, 'aria-current': v === view && 'page' }, label)));
+    const words = state.query.toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
+    if (words.length) return section(`Suche: ${state.query.trim()}`, state.books.filter(b => words.every(w => b.find.includes(w))), 'Kein Buch passt zu dieser Suche.');
+
+    const key = { autoren: 'authors', reihen: 'series', genres: 'genres' }[view];
+    if (key) {
+        const groups = group(key);
+        if (name) return section(name, (groups.get(name) || []).sort(view === 'reihen' ? byVolume : sorts.titel[1]), 'Hier gibt es keine Bücher.', view === 'reihen');
+        const names = [...groups.keys()].sort((a, b) => view === 'autoren' ? collator.compare(surname(a), surname(b)) || collator.compare(a, b) : collator.compare(a, b));
+        return main.replaceChildren(names.length
+            ? el('ul', { className: 'groups' }, names.map(n => el('li', {}, el('a', { href: `#/${view}/${encodeURIComponent(n)}` }, el('span', {}, n), el('span', {}, String(groups.get(n).length))))))
+            : el('p', { className: 'hint' }, 'Noch nichts erkannt. Aktualisiere in Jellyfin die Metadaten deiner Bücher.'));
+    }
+
+    const reading = state.books.filter(b => { const p = state.progress[b.id]; return p && p.Percent < 99 && !b.played; })
+        .sort((a, b) => state.progress[b.id].Updated.localeCompare(state.progress[a.id].Updated)).slice(0, 12);
+    const select = el('select', { 'aria-label': 'Sortieren nach', onchange: e => { state.sort = e.target.value; write('buecher_sort', state.sort); render(); } },
+        Object.entries(sorts).map(([v, [label]]) => el('option', { value: v, selected: v === state.sort }, label)));
+    const order = (sorts[state.sort] || sorts.titel)[1];
+    main.replaceChildren(...[
+        reading.length && el('section', {}, el('div', { className: 'head' }, el('h2', {}, 'Weiterlesen')), el('div', { className: 'row' }, reading.map(b => card(b)))),
+        el('section', {}, el('div', { className: 'head' }, el('h2', {}, `Alle Bücher (${state.books.length})`), select),
+            state.books.length ? grid([...state.books].sort(order)) : el('p', { className: 'hint' }, 'Jellyfin hat noch keine Bücher gefunden. Lege eine Bibliothek vom Typ „Bücher“ an.'))
+    ].filter(Boolean));
+}
+
+function section(title, books, empty, volumes) {
+    main.replaceChildren(el('div', { className: 'head' }, el('h2', {}, title)), books.length ? grid(books, volumes) : el('p', { className: 'hint' }, empty));
+}
+
+const grid = (books, volumes) => el('div', { className: 'grid' }, books.map(b => card(b, volumes)));
+
+function cover(b) {
+    let hue = 0; for (const c of b.title) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+    const p = state.progress[b.id];
+    const fake = el('span', { className: 'fake serif' }, el('span', {}, b.title), el('small', {}, b.authors[0] || ''));
+    fake.style.background = `hsl(${hue} 32% 32%)`;
+    return el('span', { className: 'cover' }, fake,
+        b.cover && el('img', { src: `${base}Items/${b.id}/Images/Primary?maxHeight=480&tag=${b.cover}`, alt: '', loading: 'lazy', onerror: e => e.target.remove() }),
+        b.played ? el('span', { className: 'done' }, 'Gelesen') : p && p.Percent > 0 && el('progress', { max: 100, value: p.Percent, 'aria-label': `${Math.round(p.Percent)} Prozent gelesen` }));
+}
+
+function card(b, volumes) {
+    const sub = volumes && b.volume !== null ? `Band ${b.volume}` : b.authors.join(', ');
+    return el('button', { className: 'book', onclick: () => detail(b) }, cover(b), el('span', { className: 't' }, b.title), el('span', { className: 's' }, sub));
+}
+
+function detail(b) {
+    const dialog = el('dialog', { 'aria-label': b.title, onclose: () => dialog.remove(), onclick: e => { if (e.target === dialog || e.target.closest('a')) dialog.close(); } });
+    const link = (view, name, label = name) => el('a', { href: `#/${view}/${encodeURIComponent(name)}`, onclick: () => { state.query = ''; document.querySelector('.bar input').value = ''; if (location.hash === `#/${view}/${encodeURIComponent(name)}`) render(); } }, label);
+    const list = (view, names) => names.flatMap((n, i) => [i ? ', ' : null, link(view, n)]);
+    const p = state.progress[b.id];
+    const error = el('p', { className: 'err', role: 'alert' });
+    dialog.append(el('div', { className: 'detail' }, cover(b),
+        el('div', { className: 'meta' }, el('h2', {}, b.title),
+            b.authors.length > 0 && el('p', {}, list('autoren', b.authors)),
+            b.series && el('p', {}, link('reihen', b.series), b.volume !== null ? `, Band ${b.volume}` : ''),
+            b.genres.length > 0 && el('p', {}, list('genres', b.genres)),
+            b.year && el('p', {}, String(b.year))),
+        el('div', { className: 'actions' },
+            el('button', { className: 'btn main', onclick: () => { dialog.close(); readBook(b); } }, p && p.Percent > 0 ? `Weiterlesen (${Math.round(p.Percent)} %)` : 'Lesen'),
+            el('button', { className: 'btn', onclick: async () => {
+                try { await setPlayed(b, !b.played); dialog.close(); } catch { error.textContent = 'Das konnte nicht gespeichert werden.'; }
+            } }, b.played ? 'Als ungelesen markieren' : 'Als gelesen markieren'),
+            el('button', { className: 'btn', onclick: () => dialog.close() }, 'Schließen')),
+        error, b.text && el('p', { className: 'text' }, plain(b.text))));
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
+const plain = html => new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
+
+async function setPlayed(b, played) {
+    await api(`UserPlayedItems/${b.id}?userId=${state.user.Id}`, { method: played ? 'POST' : 'DELETE' });
+    b.played = played;
+    if (state.progress[b.id]) { await api('Buecher/Lesestand/' + b.id, { method: 'DELETE' }); delete state.progress[b.id]; }
+    render();
+}
+
+function readBook(b) {
+    const save = (position, percent, last) => {
+        state.progress[b.id] = { Position: position, Percent: percent, Updated: new Date().toISOString() };
+        return api('Buecher/Lesestand/' + b.id, { method: 'PUT', json: { Position: position, Percent: percent }, keepalive: !!last });
+    };
+    openReader(b, state.progress[b.id], save, async finished => {
+        if (finished && !b.played) { try { await setPlayed(b, true); } catch { /* bleibt ungelesen */ } }
+        render();
+    });
+}
+
+window.addEventListener('hashchange', () => { if (main) { state.query = ''; document.querySelector('.bar input').value = ''; render(); scrollTo(0, 0); } });
+start();

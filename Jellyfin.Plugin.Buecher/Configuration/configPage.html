@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Deutsche Bücher</title></head>
+<body>
+<div id="DeutscheBuecherPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="DeutscheBuecherForm">
+                <h2>Deutsche Bücher</h2>
+                <p><a href="../Buecher" target="_blank" class="button-link emby-button">Bücherseite öffnen</a></p>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="DetectSeries"><span>Reihe und Band erkennen</span></label>
+                    <div class="fieldDescription">Liest beides aus EPUB-Angaben sowie Datei- und Ordnernamen.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="SortBySeries"><span>Bände einer Reihe hintereinander sortieren</span></label>
+                    <div class="fieldDescription">Setzt den Sortiertitel auf „Reihe 001 Titel“.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="LoadBlurb"><span>Klappentexte laden</span></label>
+                    <div class="fieldDescription">Nur, wenn das Buch noch keine Beschreibung hat.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="SearchByTitle"><span>Ohne ISBN nach Titel und Autor suchen</span></label>
+                    <div class="fieldDescription">Übernommen werden nur Treffer, bei denen Titel und Autor passen.</div>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Speichern</span></button>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
+            var fields = ['DetectSeries', 'SortBySeries', 'LoadBlurb', 'SearchByTitle'];
+            var page = document.querySelector('#DeutscheBuecherPage');
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(id).then(function (config) {
+                    fields.forEach(function (f) { page.querySelector('#' + f).checked = config[f]; });
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+            page.querySelector('#DeutscheBuecherForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(id).then(function (config) {
+                    fields.forEach(function (f) { config[f] = page.querySelector('#' + f).checked; });
+                    ApiClient.updatePluginConfiguration(id, config).then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

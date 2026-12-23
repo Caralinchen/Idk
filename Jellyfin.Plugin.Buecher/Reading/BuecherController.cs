@@ -1,0 +1,111 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.Buecher.Reading;
+
+/// <summary>Neuer Lesestand.</summary>
+public sealed class ProgressUpdate
+{
+    [Required]
+    [StringLength(2000)]
+    public string Position { get; set; } = string.Empty;
+
+    [Range(0, 100)]
+    public double Percent { get; set; }
+}
+
+/// <summary>Liefert die Bücherseite aus und verwaltet den Lesestand.</summary>
+[ApiController]
+[Route("Buecher")]
+public class BuecherController : ControllerBase
+{
+    // Verbietet eingebetteten Skripten und Nachladern in Büchern die Ausführung.
+    private const string Policy = "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' blob: data:; "
+        + "img-src 'self' blob: data:; media-src blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline' blob:; "
+        + "frame-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'self'";
+
+    private static readonly Dictionary<string, string> _files = new(StringComparer.Ordinal)
+    {
+        ["app.js"] = "text/javascript",
+        ["reader.js"] = "text/javascript",
+        ["app.css"] = "text/css",
+        ["epub.min.js"] = "text/javascript",
+        ["jszip.min.js"] = "text/javascript",
+        ["pdf.min.mjs"] = "text/javascript",
+        ["pdf.worker.min.mjs"] = "text/javascript",
+        ["icon.svg"] = "image/svg+xml",
+        ["app.webmanifest"] = "application/manifest+json",
+        ["LIZENZEN.txt"] = "text/plain; charset=utf-8"
+    };
+
+    private readonly ProgressStore _store;
+
+    public BuecherController(ProgressStore store)
+    {
+        _store = store;
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public ActionResult Index()
+    {
+        Response.Headers.ContentSecurityPolicy = Policy;
+        Response.Headers.CacheControl = "no-cache";
+        return Resource("index.html", "text/html; charset=utf-8");
+    }
+
+    [HttpGet("Datei/{name}")]
+    [AllowAnonymous]
+    public ActionResult Asset([FromRoute, Required] string name)
+    {
+        if (!_files.TryGetValue(name, out var type))
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, max-age=604800";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return Resource(name, type);
+    }
+
+    [HttpGet("Lesestand")]
+    [Authorize]
+    public ActionResult<Dictionary<string, ReadingProgress>> GetProgress()
+        => UserId() is { } user ? _store.Get(user) : Forbid();
+
+    [HttpPut("Lesestand/{itemId}")]
+    [Authorize]
+    public ActionResult SetProgress([FromRoute, Required] Guid itemId, [FromBody, Required] ProgressUpdate update)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        _store.Set(user, itemId, update.Position, update.Percent);
+        return NoContent();
+    }
+
+    [HttpDelete("Lesestand/{itemId}")]
+    [Authorize]
+    public ActionResult DeleteProgress([FromRoute, Required] Guid itemId)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        _store.Remove(user, itemId);
+        return NoContent();
+    }
+
+    private Guid? UserId()
+        => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) && id != Guid.Empty ? id : null;
+
+    private ActionResult Resource(string name, string type)
+    {
+        var stream = typeof(BuecherController).Assembly.GetManifestResourceStream("Web/" + name);
+        return stream is null ? NotFound() : File(stream, type);
+    }
+}

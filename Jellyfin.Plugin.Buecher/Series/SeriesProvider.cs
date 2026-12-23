@@ -1,0 +1,107 @@
+using System.Globalization;
+using Jellyfin.Plugin.Buecher.Epub;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Entities;
+
+namespace Jellyfin.Plugin.Buecher.Series;
+
+/// <summary>Trägt nach allen anderen Quellen Reihe, Band und Sortiertitel ein.</summary>
+public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
+{
+    private static readonly string[] _extensions = [".azw", ".azw3", ".cb7", ".cbr", ".cbt", ".cbz", ".epub", ".mobi", ".pdf"];
+
+    private readonly ILibraryManager _libraryManager;
+
+    public SeriesProvider(ILibraryManager libraryManager)
+    {
+        _libraryManager = libraryManager;
+    }
+
+    public string Name => "Deutsche Bücher: Reihen";
+
+    public int Order => 100;
+
+    public Task<ItemUpdateType> FetchAsync(Book item, MetadataRefreshOptions options, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(item.Path))
+        {
+            return Task.FromResult(ItemUpdateType.None);
+        }
+
+        var root = _libraryManager.GetCollectionFolders(item)
+            .SelectMany(f => f.PhysicalLocations)
+            .Where(l => item.Path.StartsWith(l.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .MaxBy(l => l.Length);
+
+        return Task.FromResult(Apply(item, root, Plugin.Options) ? ItemUpdateType.MetadataEdit : ItemUpdateType.None);
+    }
+
+    /// <summary>Wendet die Erkennung auf ein Buch an. Liefert true, wenn sich etwas geändert hat.</summary>
+    public static bool Apply(Book item, string? root, Configuration.PluginConfiguration options)
+    {
+        var before = (item.SeriesName, item.IndexNumber, item.Name, item.ForcedSortName);
+        decimal? volume = item.IndexNumber;
+
+        if (options.DetectSeries)
+        {
+            var epub = EpubInfo.TryRead(item.Path);
+            IReadOnlyList<string> authors = epub?.Authors ?? [];
+            var folder = Path.GetDirectoryName(item.Path)!;
+            var relative = root is null ? Path.GetFileName(item.Path) : Path.GetRelativePath(root, item.Path);
+            var parsed = SeriesParser.Parse(relative, root is not null && HasOneBook(folder), authors);
+
+            if (epub?.Series is not null)
+            {
+                item.SeriesName = epub.Series;
+                volume = epub.Volume ?? parsed?.Volume ?? volume;
+            }
+            else if (parsed is not null)
+            {
+                item.SeriesName = parsed.Series;
+                volume = parsed.Volume;
+            }
+            else if (authors.Any(a => TextTools.SamePerson(a, item.SeriesName)))
+            {
+                // Jellyfin nimmt bei mehreren Büchern im Ordner den Ordnernamen als Reihe, hier also den Autor.
+                item.SeriesName = null;
+            }
+
+            if (volume is not null)
+            {
+                item.IndexNumber = (int)Math.Floor(volume.Value);
+            }
+
+            // Titel nur bereinigen, wenn er noch der rohe Datei- oder Ordnername ist.
+            if (parsed?.Title is not null
+                && !item.LockedFields.Contains(MetadataField.Name)
+                && (string.IsNullOrEmpty(item.Name)
+                    || TextTools.Same(item.Name, Path.GetFileNameWithoutExtension(item.Path))
+                    || TextTools.Same(item.Name, Path.GetFileName(folder))))
+            {
+                item.Name = parsed.Title;
+            }
+        }
+
+        if (options.SortBySeries && !string.IsNullOrEmpty(item.SeriesName) && volume is not null)
+        {
+            item.ForcedSortName = string.Create(CultureInfo.InvariantCulture, $"{item.SeriesName} {volume.Value:000.##} {item.Name}");
+        }
+
+        return before != (item.SeriesName, item.IndexNumber, item.Name, item.ForcedSortName);
+    }
+
+    private static bool HasOneBook(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder)
+                .Count(f => _extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) == 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}
