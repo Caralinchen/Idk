@@ -1,43 +1,52 @@
-# Deutsche Bücher für Jellyfin 12.4
+# Deutsche Bücher für Jellyfin
 
-Erkennt Buchreihen, sortiert Bände in der richtigen Reihenfolge und lädt deutsche Metadaten aus dem offenen Katalog der Deutschen Nationalbibliothek (DNB).
+Ein Plugin für Jellyfin 12.4 oder neuer. Es bringt eine eigene Bücherseite mit Reader mit, erkennt Buchreihen und lädt deutsche Metadaten aus dem Katalog der Deutschen Nationalbibliothek (DNB).
 
-## Installation über den Katalog
+> **KI-Hinweis:** Dieses Plugin wurde mit KI erstellt. Code, Tests und Texte stammen von Claude (Anthropic). Details stehen unter [KI-Hinweis](#ki-hinweis).
+
+<p>
+  <img src="docs/uebersicht.png" width="280" alt="Übersicht mit Weiterlesen und allen Büchern">
+  <img src="docs/reader.png" width="280" alt="Reader in der Farbe Sepia">
+</p>
+
+Die Bücher auf den Bildern sind erfunden.
+
+## Funktionen
+
+- **Reader** für EPUB, PDF und CBZ mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
+- **Weiterlesen** auf jedem Gerät, der Lesestand liegt je Benutzer auf deinem Server
+- **Übersicht** nach Autoren, Reihen und Genres, mit Suche
+- **Buchreihen** werden erkannt und in Bandreihenfolge sortiert
+- **Deutsche Metadaten** wie Klappentext, Autor, Verlag und Jahr, soweit die DNB sie hat
+
+## Installation
 
 1. In Jellyfin unter Dashboard > Plugins die Repositories öffnen und diese Adresse hinzufügen:
-   `https://raw.githubusercontent.com/Caralinchen/Idk/main/manifest.json`
+
+   ```
+   https://raw.githubusercontent.com/Caralinchen/Idk/main/manifest.json
+   ```
+
 2. Im Katalog "Deutsche Bücher" installieren und Jellyfin neu starten.
+3. In der Bücher-Bibliothek "Deutsche Nationalbibliothek" als Metadaten-Downloader anhaken.
+4. Erst bei einem einzelnen Buch die Metadaten aktualisieren, dann bei der ganzen Bibliothek.
 
-Dafür muss dieses Repo öffentlich sein.
+**Vorsicht:** "Alle Metadaten ersetzen" überschreibt eigene Änderungen. Gesperrte Bücher bleiben unverändert. Mach vorher ein Backup.
 
-## Installation von Hand
+<details>
+<summary>Installation von Hand</summary>
 
-1. Backup der Jellyfin-Konfiguration machen und Jellyfin stoppen.
-2. Den Ordner `DeutscheBuecher_1.1.0.0` in den Ordner `plugins` von Jellyfin kopieren:
-   - Docker: `plugins` im Ordner, der als `/config` eingebunden ist
-   - Linux-Paket: `/var/lib/jellyfin/plugins`
-   - Windows: `C:\ProgramData\Jellyfin\Server\plugins`
-   Einen alten Ordner `DeutscheBuecher_1.0.0.0` vorher löschen.
-   Jellyfin braucht dort Lese- und Schreibrechte.
-3. Jellyfin starten. Unter Dashboard > Plugins muss "Deutsche Bücher" als aktiv erscheinen.
-4. In der Bücher-Bibliothek unter den Metadaten-Downloadern "Deutsche Nationalbibliothek" anhaken und nach oben schieben.
-5. Zuerst ein einzelnes Buch testen: Metadaten aktualisieren > "Alle Metadaten ersetzen". Danach die Bibliothek.
+1. Die ZIP-Datei der neuesten Version unter [Releases](../../releases) herunterladen.
+2. Jellyfin stoppen und im Ordner `plugins` einen Ordner `DeutscheBuecher` anlegen. Bei Docker liegt `plugins` im Ordner, der als `/config` eingebunden ist.
+3. Den Inhalt der ZIP-Datei dort hinein entpacken und Jellyfin starten.
 
-"Alle Metadaten ersetzen" überschreibt eigene Änderungen. Gesperrte Bücher bleiben unverändert.
+</details>
 
-## Bücherseite
+## Bücherseite öffnen
 
-Adresse: die Jellyfin-Adresse mit `/Buecher` am Ende, zum Beispiel `http://192.168.1.10:8096/Buecher`. Anmelden mit dem normalen Jellyfin-Konto.
+Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10:8096/Buecher`. Du meldest dich mit deinem normalen Jellyfin-Konto an.
 
-- Übersicht mit Weiterlesen, Autoren, Reihen, Genres und Suche
-- Reader für EPUB, PDF und CBZ mit Inhaltsverzeichnis, Schriftgröße und Hell, Sepia, Dunkel
-- Der Lesestand liegt je Benutzer auf dem Server unter `plugins/configurations/DeutscheBuecher`
-- MOBI, AZW, CBR und Bücher mit Kopierschutz kann der Reader nicht öffnen
-- Zum Lesen muss der Server erreichbar sein
-
-Verwendete Bibliotheken: epub.js (BSD), JSZip (MIT), PDF.js (Apache 2.0). Lizenzen in `Web/lib/LIZENZEN.txt`.
-
-## Erkannte Namen
+## Erkannte Dateinamen
 
 - `Autor/Reihe/03 - Titel.epub`
 - `Autor/Reihe/Band 3 - Titel/Titel.epub`
@@ -49,18 +58,41 @@ Reihenangaben im EPUB (Calibre und EPUB 3) haben Vorrang.
 
 ## Datenschutz
 
-Das Plugin schickt ISBN oder Titel und Autor an `services.dnb.de`, höchstens eine Anfrage pro Sekunde. Sonst verlässt nichts den Server.
+Bücher und Lesestand bleiben auf deinem Server. Für die Metadaten schickt das Plugin ISBN oder Titel und Autor an `services.dnb.de`, höchstens eine Anfrage pro Sekunde. Wer das nicht möchte, hakt den Downloader nicht an.
 
 ## Grenzen
 
-- Die DNB liefert dem Plugin keine Cover. Cover kommen aus dem EPUB oder von anderen Anbietern.
-- Nicht jedes Buch hat bei der DNB einen Klappentext.
+- MOBI, AZW, CBR und Bücher mit Kopierschutz öffnet der Reader nicht.
+- Zum Lesen muss der Server erreichbar sein.
+- Cover kommen aus dem EPUB oder von anderen Anbietern, nicht von der DNB.
 - Ohne ISBN braucht die automatische Suche einen Autor im EPUB. Andere Bücher lassen sich über "Identifizieren" zuordnen.
+- Der Reader wurde bisher nur in Chrome getestet, nicht in Safari oder Firefox.
+
+## KI-Hinweis
+
+Dieses Projekt wurde mit Claude, einer KI von Anthropic, nach den Wünschen von Caralinchen erstellt. Das betrifft Code, Tests und diese Beschreibung.
+
+- **Geprüft:** Jede Änderung durchläuft automatische Tests, auch in einem echten Jellyfin 12.4.
+- **Nicht geprüft:** Eine unabhängige Prüfung des Codes, etwa auf Sicherheitslücken, gab es nicht.
+- **Eigene Verantwortung:** Auch getesteter KI-Code kann Fehler enthalten. Die Nutzung erfolgt auf eigenes Risiko und ohne Gewähr. Mach vorher ein Backup, und stell den Server nicht ungeschützt ins Internet.
+
+Fehler gefunden? Dann eröffne gern ein [Issue](../../issues).
 
 ## Selbst bauen
 
-`dotnet build Jellyfin.Plugin.Buecher -c Release` mit dem .NET SDK 10.
+Mit dem .NET SDK 10:
 
-## Entfernen
+```
+dotnet build Jellyfin.Plugin.Buecher -c Release
+dotnet run --project Tests -c Release
+```
 
-Jellyfin stoppen, den Plugin-Ordner löschen, Jellyfin starten. Bereits eingetragene Metadaten bleiben erhalten.
+## Verwendete Projekte
+
+- [epub.js](https://github.com/futurepress/epub.js) (BSD-2-Clause)
+- [JSZip](https://github.com/Stuk/jszip) (MIT)
+- [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0)
+
+Die Lizenztexte liegen in [LIZENZEN.txt](Jellyfin.Plugin.Buecher/Web/lib/LIZENZEN.txt). Die Metadaten stammen von der [Deutschen Nationalbibliothek](https://www.dnb.de).
+
+Dies ist ein privates Projekt. Es gehört weder zu Jellyfin noch zur Deutschen Nationalbibliothek oder zu Anthropic.
