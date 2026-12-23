@@ -1,4 +1,4 @@
-import { openReader } from './reader.js?v=1.1.0';
+import { openReader, prepare } from './reader.js?v=1.4.0';
 
 export const base = location.pathname.replace(/\/Buecher\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -26,9 +26,10 @@ function deviceId() {
     return id;
 }
 
+export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.4.0"` + (state.token ? `, Token="${state.token}"` : '');
+
 export async function api(path, options = {}) {
-    const auth = `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.1.0"` + (state.token ? `, Token="${state.token}"` : '');
-    const headers = { Authorization: auth };
+    const headers = { Authorization: authorization() };
     if (options.json !== undefined) { headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(options.json); }
     const response = await fetch(base + path, { ...options, headers });
     if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
@@ -188,6 +189,7 @@ function detail(b) {
             el('button', { className: 'btn', onclick: () => dialog.close() }, 'Schließen')),
         error, b.text && el('p', { className: 'text' }, plain(b.text))));
     document.body.append(dialog);
+    prepare(b).catch(() => {});
     dialog.showModal();
 }
 

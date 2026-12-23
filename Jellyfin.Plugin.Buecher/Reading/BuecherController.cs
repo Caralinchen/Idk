@@ -31,7 +31,6 @@ public class BuecherController : ControllerBase
         ["reader.js"] = "text/javascript",
         ["app.css"] = "text/css",
         ["epub.min.js"] = "text/javascript",
-        ["jszip.min.js"] = "text/javascript",
         ["pdf.min.mjs"] = "text/javascript",
         ["pdf.worker.min.mjs"] = "text/javascript",
         ["icon.svg"] = "image/svg+xml",
@@ -40,10 +39,12 @@ public class BuecherController : ControllerBase
     };
 
     private readonly ProgressStore _store;
+    private readonly BookFiles _books;
 
-    public BuecherController(ProgressStore store)
+    public BuecherController(ProgressStore store, BookFiles books)
     {
         _store = store;
+        _books = books;
     }
 
     [HttpGet]
@@ -52,6 +53,7 @@ public class BuecherController : ControllerBase
     {
         Response.Headers.ContentSecurityPolicy = Policy;
         Response.Headers.CacheControl = "no-cache";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
         return Resource("index.html", "text/html; charset=utf-8");
     }
 
@@ -67,6 +69,37 @@ public class BuecherController : ControllerBase
         Response.Headers.CacheControl = "public, max-age=604800";
         Response.Headers.XContentTypeOptions = "nosniff";
         return Resource(name, type);
+    }
+
+    /// <summary>Öffnet ein Buch und liefert Format, Ticket und Dateiliste.</summary>
+    [HttpGet("Oeffnen/{itemId}")]
+    [Authorize]
+    public ActionResult<OpenBook> OpenBook([FromRoute, Required] Guid itemId)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        return _books.Open(user, itemId) is { } book ? book : NotFound();
+    }
+
+    /// <summary>Liefert ein Kapitel oder Bild. Das Ticket ersetzt die Anmeldung.</summary>
+    [HttpGet("Inhalt/{ticket}/{**name}")]
+    [AllowAnonymous]
+    public ActionResult BookPart([FromRoute, Required] string ticket, [FromRoute, Required] string name)
+    {
+        if (_books.Read(ticket, name) is not { } file)
+        {
+            return NotFound();
+        }
+
+        // Direkt geöffnete Kapitel dürfen weder Skripte ausführen noch auf die Jellyfin-Anmeldung zugreifen.
+        Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers.CacheControl = "private, max-age=86400";
+        return File(file.Data, file.Type);
     }
 
     [HttpGet("Lesestand")]

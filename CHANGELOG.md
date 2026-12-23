@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.0.0
+- Bücher öffnen viel schneller: Es wird nur geladen, was gerade gelesen wird
+- Nächstes Kapitel und nächste Seiten werden im Hintergrund vorgeladen
+- Der Regler für die Stelle im Buch funktioniert sofort
+
 ## 1.3.0.0
 - Neuer Name: Bücherregal. Die alte Version "Deutsche Bücher" bitte vorher deinstallieren, der Lesestand bleibt erhalten
 

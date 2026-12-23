@@ -58,6 +58,9 @@ finally:
     print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Cover": "Primary" in i.get("ImageTags", {}), "Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
 book = books[0]["Id"]
 assert call(f"Items/{book}/File")[:2] == b"PK"
+opened = call(f"Buecher/Oeffnen/{book}")
+assert opened["Kind"] == "epub" and any(f["Name"] == "a.xhtml" for f in opened["Files"])
+assert b"Testseite" in call(f"Buecher/Inhalt/{opened['Ticket']}/a.xhtml")
 call(f"Buecher/Lesestand/{book}", "PUT", {"Position": "epubcfi(/6/2)", "Percent": 42.5})
 assert call("Buecher/Lesestand")[book]["Percent"] == 42.5
 call(f"Buecher/Lesestand/{book}", "DELETE")

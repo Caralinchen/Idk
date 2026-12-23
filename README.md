@@ -14,6 +14,7 @@ Die Bücher auf den Bildern sind erfunden.
 ## Funktionen
 
 - **Reader** für EPUB, PDF und CBZ mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
+- **Schnelles Öffnen**, weil nur das Kapitel oder die Seite geladen wird, die du liest
 - **Weiterlesen** auf jedem Gerät, der Lesestand liegt je Benutzer auf deinem Server
 - **Übersicht** nach Autoren, Reihen und Genres, mit Suche
 - **Buchreihen** werden erkannt und in Bandreihenfolge sortiert
@@ -96,7 +97,6 @@ dotnet run --project Tests -c Release
 ## Verwendete Projekte
 
 - [epub.js](https://github.com/futurepress/epub.js) (BSD-2-Clause)
-- [JSZip](https://github.com/Stuk/jszip) (MIT)
 - [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0)
 
 Die Lizenztexte liegen in [LIZENZEN.txt](Jellyfin.Plugin.Buecher/Web/lib/LIZENZEN.txt). Die Metadaten stammen von der [Deutschen Nationalbibliothek](https://www.dnb.de) und von [Open Library](https://openlibrary.org).

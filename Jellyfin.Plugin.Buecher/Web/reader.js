@@ -1,21 +1,27 @@
-import { api, base, el, read, write } from './app.js?v=1.1.0';
+import { api, authorization, base, el, read, write } from './app.js?v=1.4.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.1.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.4.0`, onload: ok, onerror: no })));
 }
 
-// Format am Inhalt erkennen, nicht am Dateinamen.
-async function detect(data) {
-    const head = String.fromCharCode(...new Uint8Array(data.slice(0, 1024)));
-    if (head.includes('%PDF-')) return 'pdf';
-    if (!head.startsWith('PK')) return null;
-    window.JSZip || await script('jszip.min.js');
-    const zip = await window.JSZip.loadAsync(data);
-    return zip.file('META-INF/container.xml') ? 'epub' : zip;
+// Buch schon beim Antippen vorbereiten, damit "Lesen" sofort reagiert.
+let warm = null;
+export function prepare(book) {
+    const open = api('Buecher/Oeffnen/' + book.id).then(r => r.json());
+    open.then(o => {
+        if (o.Kind === 'epub') { window.ePub || library(); fetch(`${base}Buecher/Inhalt/${o.Ticket}/META-INF/container.xml`).catch(() => {}); }
+        else if (o.Kind === 'pdf') pdfLibrary();
+    }).catch(() => {});
+    warm = { id: book.id, open, time: Date.now() };
+    return open;
 }
+let loading = null;
+const library = () => loading ??= script('epub.min.js').catch(e => { loading = null; throw e; });
+const pdfLibrary = () => import(`${base}Buecher/Datei/pdf.min.mjs`);
+const address = (ticket, name) => `${base}Buecher/Inhalt/${ticket}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 export async function openReader(book, saved, save, onClose) {
     const settings = { theme: read('buecher_farbe') || 'hell', size: Number(read('buecher_schrift')) || 110 };
@@ -81,13 +87,12 @@ export async function openReader(book, saved, save, onClose) {
     }
 
     try {
-        const data = await (await api(`Items/${book.id}/File`)).arrayBuffer();
-        const kind = await detect(data);
+        const ready = warm?.id === book.id && Date.now() - warm.time < 600000 ? warm.open : prepare(book);
+        const info = await ready.catch(() => prepare(book));
         if (closed) return;
-        if (!kind) throw new Error('format');
-        stage.replaceChildren();
+        if (info.Kind === 'unknown') throw new Error('format');
         const context = { stage, settings, saved: saved?.Position, moved, keys, slider, isClosed: () => closed };
-        engine = kind === 'epub' ? await epub(data, book, context) : await pages(kind === 'pdf' ? await pdf(data) : comic(kind), context);
+        engine = info.Kind === 'epub' ? await epub(info, context) : await pages(info.Kind === 'pdf' ? await pdf(book) : comic(info), context);
         if (closed) engine.destroy();
     } catch (e) {
         if (closed) return;
@@ -113,17 +118,44 @@ function gestures(target, engine, offset = () => 0) {
     });
 }
 
-async function epub(data, book, c) {
-    window.JSZip || await script('jszip.min.js');
-    window.ePub || await script('epub.min.js');
-    const b = window.ePub(data);
+async function epub(info, c) {
+    window.ePub || await library();
+    // Nur die Kapitel laden, die gebraucht werden. Der Server holt sie einzeln aus der Datei.
+    const b = window.ePub(`${location.origin}${base}Buecher/Inhalt/${info.Ticket}/`, { openAs: 'directory' });
+    let failed;
+    const broken = new Promise((_, no) => { failed = no; });
+    b.on('openFailed', e => failed(e || new Error('epub')));
     // Skripte aus Büchern entfernen, zusätzlich sperrt sie die Sicherheitsregel der Seite.
     b.spine.hooks.content.register(doc => { doc.querySelectorAll('script,iframe,object,embed').forEach(n => n.remove()); });
-    await b.ready;
+    await Promise.race([b.ready, broken]);
+    if (c.isClosed()) { b.destroy(); return { destroy() {} }; }
+
+    // Der Anteil am Buch ergibt sich aus der Größe der Kapitel. Dafür muss nichts nachgeladen werden.
+    const sizes = new Map(info.Files.map(f => [f.Name, f.Size]));
+    const sections = []; b.spine.each(s => sections.push(s));
+    const nameOf = s => { try { return decodeURIComponent(new URL(s.url, location.href).pathname.split(`/Inhalt/${info.Ticket}/`)[1] || ''); } catch { return ''; } };
+    const weights = sections.map(s => Math.max(1, sizes.get(nameOf(s)) || 1));
+    const total = weights.reduce((x, y) => x + y, 0);
+    const before = weights.map((_, i) => weights.slice(0, i).reduce((x, y) => x + y, 0));
+
+    c.stage.replaceChildren();
     const r = b.renderTo(c.stage, { width: '100%', height: '100%', flow: 'paginated', spread: 'auto', minSpreadWidth: 900, allowScriptedContent: true });
+    const loadSection = async s => { await s.load(b.load.bind(b)); return s.document; };
     const engine = {
         next: () => r.next(), prev: () => r.prev(), canSwipe: () => true,
-        seek: v => { if (b.locations.length()) r.display(b.locations.cfiFromPercentage(v / 100)); },
+        async seek(v) {
+            const goal = Math.min(total - 1, v / 100 * total);
+            let i = before.length - 1; while (i > 0 && before[i] > goal) i--;
+            const part = (goal - before[i]) / weights[i], s = sections[i];
+            if (part < 0.01) return r.display(s.href);
+            // Die passende Textstelle im Kapitel suchen.
+            const doc = await loadSection(s), walker = doc.createTreeWalker(doc.body || doc.documentElement, 4), texts = [];
+            let length = 0; while (walker.nextNode()) { texts.push([walker.currentNode, length]); length += walker.currentNode.length; }
+            const hit = texts.findLast(t => t[1] <= part * length && t[0].data.trim());
+            if (!hit) return r.display(s.href);
+            const range = doc.createRange(); range.setStart(hit[0], Math.min(hit[0].length, Math.floor(part * length - hit[1]))); range.collapse(true);
+            return r.display(s.cfiFromRange(range));
+        },
         toc: () => { const out = []; const walk = (list, depth) => list.forEach(t => { out.push({ label: t.label.trim(), depth, go: () => r.display(t.href) }); walk(t.subitems || [], depth + 1); }); walk(b.navigation?.toc || [], 0); return out; },
         style: s => {
             const [bg, fg] = colors[s.theme];
@@ -140,32 +172,37 @@ async function epub(data, book, c) {
     });
     engine.style(c.settings);
 
-    let here = null;
-    const report = () => {
-        if (!here) return;
-        const start = here.start;
-        const known = b.locations.length() > 0;
-        const part = known ? b.locations.percentageFromCfi(start.cfi) * 100
-            : (start.index + (start.displayed.page - 1) / Math.max(1, start.displayed.total)) / Math.max(1, b.spine.length) * 100;
-        c.moved(start.cfi, here.atEnd ? 100 : Math.min(98.9, Math.max(0, part || 0)));
+    // Das nächste Kapitel samt Bildern im Hintergrund in den Browserspeicher holen.
+    const fetched = new Set();
+    const ahead = async index => {
+        const s = sections[index + 1];
+        if (!s || fetched.has(s.url)) return;
+        fetched.add(s.url);
+        try {
+            const doc = new DOMParser().parseFromString(await (await fetch(s.url)).text(), 'text/html');
+            for (const img of [...doc.querySelectorAll('img[src]')].slice(0, 6)) {
+                const url = new URL(img.getAttribute('src'), new URL(s.url, location.href));
+                if (url.origin === location.origin && !c.isClosed()) await fetch(url);
+            }
+        } catch { fetched.delete(s.url); }
     };
-    r.on('relocated', l => { here = l; report(); });
-    try { await r.display(c.saved || undefined); } catch { await r.display(); }
-
-    // Seitenangaben berechnen dauert, daher im Hintergrund und nur einmal je Gerät.
-    const key = 'buecher_orte_' + book.id;
-    (async () => {
-        const cached = read(key);
-        if (cached) b.locations.load(cached); else { await b.locations.generate(1500); if (c.isClosed()) return; write(key, b.locations.save()); }
-        c.slider.disabled = false; report();
-    })().catch(() => { /* dann bleibt es bei der Schätzung */ });
+    let timer;
+    r.on('relocated', l => {
+        const at = l.start, i = Math.max(0, sections.findIndex(s => s.index === at.index));
+        const part = (before[i] + weights[i] * (at.displayed.page - 1) / Math.max(1, at.displayed.total)) / total * 100;
+        c.moved(at.cfi, l.atEnd ? 100 : Math.min(98.9, Math.max(0, part || 0)));
+        clearTimeout(timer); timer = setTimeout(() => ahead(i), 400);
+    });
+    try { await Promise.race([r.display(c.saved || undefined), broken]); } catch { await r.display(); }
+    c.slider.disabled = false;
     return engine;
 }
 
-async function pdf(data) {
-    const lib = await import(`${base}Buecher/Datei/pdf.min.mjs`);
+async function pdf(book) {
+    const lib = await pdfLibrary();
     lib.GlobalWorkerOptions.workerSrc = `${base}Buecher/Datei/pdf.worker.min.mjs`;
-    const doc = await lib.getDocument({ data, isEvalSupported: false }).promise;
+    // PDF.js holt nur die Abschnitte der Datei, die für die Seite nötig sind.
+    const doc = await lib.getDocument({ url: `${location.origin}${base}Items/${book.id}/File`, httpHeaders: { Authorization: authorization() }, rangeChunkSize: 32768, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
     const outline = [];
     const walk = async (list, depth) => {
         for (const o of list || []) {
@@ -179,6 +216,7 @@ async function pdf(data) {
     doc.getOutline().then(o => walk(o, 0)).catch(() => {});
     return {
         count: doc.numPages, outline, destroy: () => doc.destroy(),
+        ahead: number => { if (number < doc.numPages) doc.getPage(number + 1).then(p => p.getOperatorList()).catch(() => {}); },
         async draw(number, box, zoom) {
             const page = await doc.getPage(number), one = page.getViewport({ scale: 1 });
             const scale = Math.min(box.width / one.width, box.height / one.height) * zoom, ratio = Math.min(devicePixelRatio || 1, 2);
@@ -191,17 +229,26 @@ async function pdf(data) {
     };
 }
 
-function comic(zip) {
-    const files = Object.values(zip.files).filter(f => !f.dir && !/(^|\/)(\.|__MACOSX)/.test(f.name) && /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name))
-        .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
-    if (!files.length) throw new Error('format');
+function comic(info) {
+    const names = info.Files.map(f => f.Name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+    const cache = new Map();
+    const load = number => {
+        if (!cache.has(number)) {
+            const img = el('img', { alt: `Seite ${number}`, src: address(info.Ticket, names[number - 1]) });
+            const done = img.decode().then(() => img);
+            done.catch(() => cache.delete(number));
+            cache.set(number, done);
+            // Nur wenige Seiten im Speicher behalten.
+            for (const key of cache.keys()) if (cache.size > 6 && Math.abs(key - number) > 2) cache.delete(key);
+        }
+        return cache.get(number);
+    };
     return {
-        count: files.length, outline: [], destroy() {},
+        count: names.length, outline: [], destroy: () => cache.clear(),
+        ahead: number => { for (const n of [number + 1, number + 2]) if (n <= names.length) load(n).catch(() => {}); },
         async draw(number, box, zoom) {
-            const type = { png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' }[files[number - 1].name.split('.').pop().toLowerCase()] || 'image/jpeg';
-            const url = URL.createObjectURL(new Blob([await files[number - 1].async('arraybuffer')], { type }));
-            const img = el('img', { alt: `Seite ${number}`, src: url });
-            try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+            const img = (await load(number)).cloneNode();
+            await img.decode();
             const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight) * zoom;
             img.style.width = img.naturalWidth * scale + 'px'; img.style.maxWidth = 'none';
             return img;
@@ -213,13 +260,15 @@ async function pages(source, c) {
     let page = Math.min(source.count, Math.max(1, parseInt(c.saved, 10) || 1)), job = 0, timer;
     // Bei PDF und Comics ist 100 % die ganze Seite im Fenster.
     let zoom = 1;
-    const sheet = el('div'); c.stage.classList.add('pages'); c.stage.append(sheet);
+    const sheet = el('div'); c.stage.replaceChildren(sheet); c.stage.classList.add('pages');
+    sheet.append(el('p', { className: 'hint' }, 'Seite wird geladen …'));
     const show = async () => {
         const mine = ++job;
         const node = await source.draw(page, { width: c.stage.clientWidth, height: c.stage.clientHeight }, zoom);
         if (mine !== job || c.isClosed()) return;
         sheet.replaceChildren(node); c.stage.scrollTo(0, 0);
         c.moved(String(page), source.count === 1 ? 100 : (page - 1) / (source.count - 1) * 100);
+        source.ahead?.(page);
     };
     const go = n => { n = Math.min(source.count, Math.max(1, n)); if (n !== page) { page = n; return show(); } };
     const resize = () => { clearTimeout(timer); timer = setTimeout(show, 200); };
