@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14",
+    "name": "Deutsche Bücher",
+    "overview": "Bücherseite mit Reader, Buchreihen und deutsche Metadaten",
+    "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt Metadaten der Deutschen Nationalbibliothek.",
+    "owner": "Caralinchen",
+    "category": "Books",
+    "versions": [
+      {
+        "version": "1.1.0.0",
+        "changelog": "- Bücherseite unter /Buecher mit Übersicht, Suche, Autoren, Reihen und Genres\n- Reader für EPUB, PDF und CBZ mit Lesestand auf dem Server",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.1.0.0/deutsche-buecher_1.1.0.0.zip",
+        "checksum": "138507be336ab3ba39705a2c64250f02",
+        "timestamp": "2026-12-23T19:52:10Z"
+      }
+    ]
+  }
+]
