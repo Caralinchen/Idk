@@ -3,6 +3,7 @@
 ## 1.2.0.0
 - Metadaten und Cover für englische Bücher von Open Library
 - Sprache wird erkannt: Deutsche Bücher fragen die Nationalbibliothek, englische Open Library
+- Sammelordner wie "Englisch" gelten nicht mehr als Reihe
 - Reihen mit "Book 3" und "Part 3" werden erkannt
 
 ## 1.1.0.0

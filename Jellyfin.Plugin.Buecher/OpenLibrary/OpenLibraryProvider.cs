@@ -99,9 +99,11 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
     public static OpenLibraryHit? Pick(IEnumerable<OpenLibraryHit> hits, string title, string author)
     {
         var main = title.Split(':')[0];
-        return hits.FirstOrDefault(h =>
-            new[] { h.EditionTitle, h.Title }.Any(t => TextTools.Same(t, title) || TextTools.Same(t, main))
-            && h.Authors.Any(a => TextTools.Same(TextTools.Surname(a), TextTools.Surname(author))));
+        bool Fits(string? t) => TextTools.Same(t, title) || TextTools.Same(t, main);
+
+        // Haupttitel vor Alternativtiteln, denn dort stehen auch Sammelbände.
+        var matching = hits.Where(h => h.Authors.Any(a => TextTools.Same(TextTools.Surname(a), TextTools.Surname(author)))).ToList();
+        return matching.FirstOrDefault(h => Fits(h.EditionTitle) || Fits(h.Title)) ?? matching.FirstOrDefault(h => h.OtherTitles.Any(Fits));
     }
 
     private static RemoteSearchResult Result(string title, string id, int? year, string? overview)
@@ -142,7 +144,13 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
         }
 
         var match = Pick(await _client.SearchAsync(title.Split(':')[0], author, ct).ConfigureAwait(false), title, author);
-        return match is null ? null : await _client.ByIdAsync(match.EditionId, ct).ConfigureAwait(false);
+        if (match is null || await _client.ByIdAsync(match.EditionId, ct).ConfigureAwait(false) is not { } found)
+        {
+            return null;
+        }
+
+        // Ohne ISBN ist die genaue Ausgabe unbekannt, daher nur Angaben zum Werk übernehmen.
+        return found with { Title = title, Isbn = null, Publisher = null, Year = match.Year ?? found.Year };
     }
 }
 

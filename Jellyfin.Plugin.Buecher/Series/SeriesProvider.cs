@@ -62,9 +62,11 @@ public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
                 item.SeriesName = parsed.Series;
                 volume = parsed.Volume;
             }
-            else if (authors.Any(a => TextTools.SamePerson(a, item.SeriesName)))
+            else if (authors.Any(a => TextTools.SamePerson(a, item.SeriesName))
+                || (volume is null && IsTopFolder(relative) && item.SeriesName == Path.GetFileName(folder)))
             {
-                // Jellyfin nimmt bei mehreren Büchern im Ordner den Ordnernamen als Reihe, hier also den Autor.
+                // Jellyfin nimmt bei mehreren Büchern im Ordner den Ordnernamen als Reihe.
+                // Das ist oft der Autor oder ein Sammelordner wie "Englisch".
                 item.SeriesName = null;
             }
 
@@ -91,6 +93,9 @@ public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
 
         return before != (item.SeriesName, item.IndexNumber, item.Name, item.ForcedSortName);
     }
+
+    // True bei Ordner/Buch.epub, also ohne weitere Ebene für eine Reihe.
+    private static bool IsTopFolder(string relative) => relative.Split('/', '\\').Length == 2;
 
     private static bool HasOneBook(string folder)
     {

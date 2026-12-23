@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Jellyfin.Plugin.Buecher.OpenLibrary;
 
 /// <summary>Suchtreffer bei Open Library.</summary>
-public sealed record OpenLibraryHit(string Title, string? EditionTitle, string EditionId, IReadOnlyList<string> Authors, int? Year);
+public sealed record OpenLibraryHit(string Title, string? EditionTitle, string EditionId, IReadOnlyList<string> Authors, int? Year, IReadOnlyList<string> OtherTitles);
 
 /// <summary>Ein Buch von Open Library, zusammengesetzt aus Ausgabe und Werk.</summary>
 public sealed partial record OpenLibraryBook
@@ -98,7 +98,8 @@ public sealed partial record OpenLibraryBook
             if (id is not null && title is not null)
             {
                 hits.Add(new OpenLibraryHit(title, edition is { } x ? Text(x, "title") : null, id, Strings(doc, "author_name").ToList(),
-                    doc.TryGetProperty("first_publish_year", out var y) && y.TryGetInt32(out var year) ? year : null));
+                    doc.TryGetProperty("first_publish_year", out var y) && y.TryGetInt32(out var year) ? year : null,
+                    Strings(doc, "alternative_title").ToList()));
             }
         }
 

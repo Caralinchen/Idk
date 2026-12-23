@@ -24,7 +24,7 @@ public sealed partial class OpenLibraryClient : IDisposable
     {
         var url = $"/search.json?title={Uri.EscapeDataString(title)}"
             + (string.IsNullOrWhiteSpace(author) ? string.Empty : $"&author={Uri.EscapeDataString(author)}")
-            + "&language=eng&lang=en&limit=15&fields=key,title,author_name,first_publish_year,cover_edition_key,editions,editions.key,editions.title,editions.language";
+            + "&language=eng&lang=en&limit=15&fields=key,title,alternative_title,author_name,first_publish_year,cover_edition_key,editions,editions.key,editions.title,editions.language";
         return await JsonAsync(url, ct).ConfigureAwait(false) is { } json ? OpenLibraryBook.ParseSearch(json) : [];
     }
 
