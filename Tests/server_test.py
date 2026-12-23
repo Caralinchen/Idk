@@ -38,15 +38,21 @@ assert len(call("Buecher/Datei/epub.min.js")) > 100000
 
 call("Library/VirtualFolders?name=Buecher&collectionType=books&refreshLibrary=true", "POST", {"LibraryOptions": {"PathInfos": [{"Path": "/buecher"}], "PreferredMetadataLanguage": "de"}})
 query = f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book&fields=People,Genres,Overview,SortName,ProviderIds"
+last_scan = time.time()
 def ready():
+    global last_scan
     items = call(query)["Items"]
+    if not items and time.time() - last_scan > 25:
+        # Kurz nach dem Serverstart geht der erste Scan manchmal verloren.
+        call("Library/Refresh", "POST")
+        last_scan = time.time()
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
     return items if len(items) == 5 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
-deadline = time.time() + 90
+deadline = time.time() + 120
 try:
-    books = wait("Bücher mit Reihe", ready)
+    books = wait("Bücher mit Reihe", ready, 240)
 finally:
     print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Cover": "Primary" in i.get("ImageTags", {}), "Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
 book = books[0]["Id"]
