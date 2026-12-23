@@ -74,8 +74,14 @@ Epub("Autor/Reihe/a.epub",""); Epub("Autor/Reihe/b.epub",""); b=new Book{Path=Pa
 m=await prov.GetMetadata(new BookInfo{Path=en,Name="x"},default); Eq("dnb laesst englisch aus",m.HasMetadata,false);
 calls.Clear(); m=await ol.GetMetadata(new BookInfo{Path=hp,Name="x"},default); Eq("ol laesst deutsch aus",$"{m.HasMetadata}{calls.Count}","False0");
 b=new Book{Name="x"}; b.SetProviderId("OpenLibraryEdition","OL25726767M"); var im=(await new OpenLibraryImageProvider(new OpenLibraryClient(net2),net2).GetImages(b,default)).ToList(); Eq("cover",$"{im.Count}{im[0].Url}","1https://covers.openlibrary.org/b/id/7355968-L.jpg");
+Directory.CreateDirectory(Path.Combine(root,"conf/DeutscheBuecher/Lesestand")); var uid=Guid.NewGuid(); var iid=Guid.NewGuid();
+File.WriteAllText(Path.Combine(root,$"conf/DeutscheBuecher/Lesestand/{uid:N}.json"),"{\"abc\":{\"Position\":\"7\",\"Percent\":50}}");
+var paths=System.Reflection.DispatchProxy.Create<MediaBrowser.Common.Configuration.IApplicationPaths,FakePaths>(); ((FakePaths)(object)paths).Folder=Path.Combine(root,"conf");
+var store=new Jellyfin.Plugin.Buecher.Reading.ProgressStore(paths); Eq("lesestand umgezogen",store.Get(uid)["abc"].Position,"7"); store.Set(uid,iid,"9",60); Eq("lesestand neu",store.Get(uid).Count,2);
 var asm=typeof(Plugin).Assembly; Eq("configseite",asm.GetManifestResourceNames().Contains("Jellyfin.Plugin.Buecher.Configuration.configPage.html"),true);
 foreach(var t in asm.GetTypes()) _=t.GetInterfaces();
 Console.WriteLine($"{ok} ok, {bad} Fehler"); Console.WriteLine(string.Join("\n",asm.GetReferencedAssemblies().Where(a=>a.Name!.StartsWith("Media")||a.Name.StartsWith("Jelly")))); Directory.Delete(root,true);
 return bad == 0 ? 0 : 1;
 class Fake(Func<string,string> f):HttpMessageHandler,IHttpClientFactory{public HttpClient CreateClient(string n)=>new(this,false);protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken c)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(f(r.RequestUri!.AbsoluteUri),Encoding.UTF8)});}
+
+public class FakePaths:System.Reflection.DispatchProxy{public string Folder="";protected override object? Invoke(System.Reflection.MethodInfo? m,object?[]? a)=>Folder;}

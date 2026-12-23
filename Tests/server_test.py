@@ -30,9 +30,10 @@ call("Startup/Complete", "POST")
 login = call("Users/AuthenticateByName", "POST", {"Username": "test", "Pw": "test-nur-ci"})
 token = login["AccessToken"]
 
-plugin = next(p for p in call("Plugins") if p["Name"] == "Deutsche Bücher")
+plugin = next(p for p in call("Plugins") if p["Name"] == "Bücherregal")
 print("Plugin:", plugin["Version"], plugin["Status"])
 assert plugin["Status"] == "Active"
+assert call("Buecher/Lesestand") == {}
 assert b"app.js" in call("Buecher")
 assert len(call("Buecher/Datei/epub.min.js")) > 100000
 

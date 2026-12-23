@@ -21,8 +21,8 @@ jobs:
         run: dotnet run --project Tests -c Release
       - name: Test in echtem Jellyfin
         run: |
-          mkdir -p dist/config/plugins/DeutscheBuecher dist/buecher
-          cp Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll dist/config/plugins/DeutscheBuecher/
+          mkdir -p dist/config/plugins/Buecherregal dist/buecher
+          cp Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll dist/config/plugins/Buecherregal/
           python3 Tests/testbuecher.py dist/buecher
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py
@@ -39,7 +39,7 @@ jobs:
           version=$(grep -oP '(?<=<Version>)[^<]+' Jellyfin.Plugin.Buecher/Jellyfin.Plugin.Buecher.csproj)
           if gh release view "v$version" >/dev/null 2>&1; then echo "v$version gibt es schon."; exit 0; fi
           python3 build/paket.py "$version"
-          gh release create "v$version" dist/deutsche-buecher_*.zip --title "Version $version" --notes-file CHANGELOG.md --target "$GITHUB_SHA"
+          gh release create "v$version" dist/buecherregal_*.zip --title "Version $version" --notes-file CHANGELOG.md --target "$GITHUB_SHA"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><meta charset="utf-8"><title>Deutsche Bücher</title></head>
+<head><meta charset="utf-8"><title>Bücherregal</title></head>
 <body>
-<div id="DeutscheBuecherPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
+<div id="BuecherregalPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
     <div data-role="content">
         <div class="content-primary">
-            <form id="DeutscheBuecherForm">
-                <h2>Deutsche Bücher</h2>
+            <form id="BuecherregalForm">
+                <h2>Bücherregal</h2>
                 <p><a href="../Buecher" target="_blank" class="button-link emby-button">Bücherseite öffnen</a></p>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" id="DetectSeries"><span>Reihe und Band erkennen</span></label>
@@ -32,7 +32,7 @@
         (function () {
             var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
             var fields = ['DetectSeries', 'SortBySeries', 'LoadBlurb', 'SearchByTitle'];
-            var page = document.querySelector('#DeutscheBuecherPage');
+            var page = document.querySelector('#BuecherregalPage');
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(id).then(function (config) {
@@ -40,7 +40,7 @@
                     Dashboard.hideLoadingMsg();
                 });
             });
-            page.querySelector('#DeutscheBuecherForm').addEventListener('submit', function (e) {
+            page.querySelector('#BuecherregalForm').addEventListener('submit', function (e) {
                 e.preventDefault();
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(id).then(function (config) {

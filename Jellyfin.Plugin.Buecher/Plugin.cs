@@ -19,7 +19,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public static PluginConfiguration Options => Instance?.Configuration ?? new PluginConfiguration();
 
-    public override string Name => "Deutsche Bücher";
+    public override string Name => "Bücherregal";
 
     public override string Description => "Buchreihen erkennen und Metadaten von der Deutschen Nationalbibliothek und Open Library laden.";
 
@@ -29,7 +29,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     [
         new PluginPageInfo
         {
-            Name = "DeutscheBuecher",
+            Name = "Buecherregal",
             EmbeddedResourcePath = "Jellyfin.Plugin.Buecher.Configuration.configPage.html"
         }
     ];

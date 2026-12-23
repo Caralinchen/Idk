@@ -19,7 +19,7 @@ public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
         _libraryManager = libraryManager;
     }
 
-    public string Name => "Deutsche Bücher: Reihen";
+    public string Name => "Bücherregal: Reihen";
 
     public int Order => 100;
 

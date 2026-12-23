@@ -24,7 +24,15 @@ public sealed class ProgressStore
 
     public ProgressStore(IApplicationPaths paths)
     {
-        _folder = Path.Combine(paths.PluginConfigurationsPath, "DeutscheBuecher", "Lesestand");
+        _folder = Path.Combine(paths.PluginConfigurationsPath, "Buecherregal", "Lesestand");
+
+        // Bis Version 1.2 hieß das Plugin anders. Vorhandene Lesestände mitnehmen.
+        var old = Path.Combine(paths.PluginConfigurationsPath, "DeutscheBuecher", "Lesestand");
+        if (Directory.Exists(old) && !Directory.Exists(_folder))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_folder)!);
+            Directory.Move(old, _folder);
+        }
     }
 
     public Dictionary<string, ReadingProgress> Get(Guid userId)

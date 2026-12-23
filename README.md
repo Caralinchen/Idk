@@ -1,4 +1,4 @@
-# Deutsche Bücher für Jellyfin
+# Bücherregal für Jellyfin
 
 Ein Plugin für Jellyfin 12.4 oder neuer. Es bringt eine eigene Bücherseite mit Reader mit, erkennt Buchreihen und lädt Metadaten: für deutsche Bücher von der Deutschen Nationalbibliothek (DNB), für englische von Open Library.
 
@@ -28,7 +28,7 @@ Die Bücher auf den Bildern sind erfunden.
    https://raw.githubusercontent.com/Caralinchen/Idk/main/manifest.json
    ```
 
-2. Im Katalog "Deutsche Bücher" installieren und Jellyfin neu starten.
+2. Im Katalog "Bücherregal" installieren und Jellyfin neu starten. Eine ältere Version mit dem Namen "Deutsche Bücher" vorher deinstallieren.
 3. In der Bücher-Bibliothek bei den Metadaten-Downloadern "Deutsche Nationalbibliothek" und "Open Library (englische Bücher)" anhaken. Für Cover "Open Library (englische Bücher)" auch bei den Bild-Downloadern anhaken.
 4. Erst bei einem einzelnen Buch die Metadaten aktualisieren, dann bei der ganzen Bibliothek.
 
@@ -38,7 +38,7 @@ Die Bücher auf den Bildern sind erfunden.
 <summary>Installation von Hand</summary>
 
 1. Die ZIP-Datei der neuesten Version unter [Releases](../../releases) herunterladen.
-2. Jellyfin stoppen und im Ordner `plugins` einen Ordner `DeutscheBuecher` anlegen. Bei Docker liegt `plugins` im Ordner, der als `/config` eingebunden ist.
+2. Jellyfin stoppen und im Ordner `plugins` einen Ordner `Buecherregal` anlegen. Bei Docker liegt `plugins` im Ordner, der als `/config` eingebunden ist.
 3. Den Inhalt der ZIP-Datei dort hinein entpacken und Jellyfin starten.
 
 </details>

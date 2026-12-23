@@ -5,7 +5,7 @@ version, repo = sys.argv[1], os.environ["GITHUB_REPOSITORY"]
 changelog = pathlib.Path("CHANGELOG.md").read_text("utf-8").split("\n## ")[1].split("\n", 1)[1].strip()
 info = {
     "guid": "3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14",
-    "name": "Deutsche Bücher",
+    "name": "Bücherregal",
     "overview": "Bücherseite mit Reader, Buchreihen und Metadaten",
     "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
     "owner": repo.split("/")[0],
@@ -17,7 +17,7 @@ meta = {**info, "version": version, "targetAbi": target, "changelog": changelog,
 
 out = pathlib.Path(os.environ.get("AUSGABE", "."))
 (out / "dist").mkdir(parents=True, exist_ok=True)
-name = f"deutsche-buecher_{version}.zip"
+name = f"buecherregal_{version}.zip"
 package = out / "dist" / name
 with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as z:
     z.write("Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll", "Jellyfin.Plugin.Buecher.dll")
