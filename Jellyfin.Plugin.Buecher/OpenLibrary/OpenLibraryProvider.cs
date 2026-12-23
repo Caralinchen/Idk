@@ -151,6 +151,12 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
         var match = Pick(hits, title, author);
         if (match is null)
         {
+            hits = await _client.SearchAnywhereAsync(title.Split(':')[0], author, ct).ConfigureAwait(false);
+            match = Pick(hits, title, author);
+        }
+
+        if (match is null)
+        {
             _logger.LogInformation(
                 "Open Library: kein passender Treffer für {Title} von {Author}, gefunden: {Hits}",
                 title,

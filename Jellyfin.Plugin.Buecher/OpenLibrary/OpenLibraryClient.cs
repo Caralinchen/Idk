@@ -20,13 +20,12 @@ public sealed partial class OpenLibraryClient : IDisposable
 
     public Task<OpenLibraryBook?> ByIsbnAsync(string isbn, CancellationToken ct) => LoadAsync($"/isbn/{isbn}.json", ct);
 
-    public async Task<IReadOnlyList<OpenLibraryHit>> SearchAsync(string title, string? author, CancellationToken ct)
-    {
-        var url = $"/search.json?title={Uri.EscapeDataString(title)}"
-            + (string.IsNullOrWhiteSpace(author) ? string.Empty : $"&author={Uri.EscapeDataString(author)}")
-            + "&language=eng&lang=en&limit=15&fields=key,title,alternative_title,author_name,first_publish_year,cover_edition_key,editions,editions.key,editions.title,editions.language";
-        return await JsonAsync(url, ct).ConfigureAwait(false) is { } json ? OpenLibraryBook.ParseSearch(json) : [];
-    }
+    public Task<IReadOnlyList<OpenLibraryHit>> SearchAsync(string title, string? author, CancellationToken ct)
+        => QueryAsync($"title={Uri.EscapeDataString(title)}" + (string.IsNullOrWhiteSpace(author) ? string.Empty : $"&author={Uri.EscapeDataString(author)}"), ct);
+
+    /// <summary>Freie Suche. Sie findet auch Werke, die unter einem anderen Titel geführt werden.</summary>
+    public Task<IReadOnlyList<OpenLibraryHit>> SearchAnywhereAsync(string title, string author, CancellationToken ct)
+        => QueryAsync($"q={Uri.EscapeDataString($"{title} {author}")}", ct);
 
     public async Task<IReadOnlyList<string>> AuthorNamesAsync(OpenLibraryBook book, CancellationToken ct)
     {
@@ -43,6 +42,12 @@ public sealed partial class OpenLibraryClient : IDisposable
     }
 
     public void Dispose() => _fetcher.Dispose();
+
+    private async Task<IReadOnlyList<OpenLibraryHit>> QueryAsync(string query, CancellationToken ct)
+    {
+        var url = $"/search.json?{query}&language=eng&lang=en&limit=15&fields=key,title,alternative_title,author_name,first_publish_year,cover_edition_key,editions,editions.key,editions.title,editions.language";
+        return await JsonAsync(url, ct).ConfigureAwait(false) is { } json ? OpenLibraryBook.ParseSearch(json) : [];
+    }
 
     private async Task<OpenLibraryBook?> LoadAsync(string path, CancellationToken ct)
     {
