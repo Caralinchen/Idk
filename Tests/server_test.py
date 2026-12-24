@@ -62,7 +62,7 @@ opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")
 assert opened["Kind"] == "html" and "Grüße" in call(f"Buecher/Inhalt/{opened['Ticket']}/einzeln.html").decode("utf-8")
 opened = call(f"Buecher/Oeffnen/{html['Moorbuch']['Id']}")
 assert [f["Name"] for f in opened["Files"]] == ["index.html", "k1.html"]
-book = next(b["Id"] for b in books if b["SeriesName"] == "Testreihe")
+book = next(b["Id"] for b in books if b.get("SeriesName") == "Testreihe")
 opened = call(f"Buecher/Oeffnen/{book}")
 assert opened["Kind"] == "epub" and any(f["Name"] == "a.xhtml" for f in opened["Files"])
 assert b"Testseite" in call(f"Buecher/Inhalt/{opened['Ticket']}/a.xhtml")
