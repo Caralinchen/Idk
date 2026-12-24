@@ -2,11 +2,19 @@
   {
     "guid": "3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14",
     "name": "Bücherregal",
-    "overview": "Bücherseite mit Reader, Buchreihen und Metadaten",
-    "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
+    "overview": "Besserer Reader für Bücher und Comics, Buchreihen und Metadaten",
+    "description": "Ersetzt die eingebauten Reader für EPUB, HTML, PDF, CBZ und CBR. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
     "owner": "Caralinchen",
     "category": "Books",
     "versions": [
+      {
+        "version": "1.8.0.0",
+        "changelog": "- Die eigene Bücherseite unter /Buecher ist entfernt, gelesen wird direkt in Jellyfin\n- Angefangene Bücher stehen in Jellyfin unter \"Weiterlesen\"\n- \"Von vorn beginnen\" funktioniert",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.8.0.0/buecherregal_1.8.0.0.zip",
+        "checksum": "d6a54315c5a475c0c64e6ba777e3d5fe",
+        "timestamp": "2026-12-24T19:26:03Z"
+      },
       {
         "version": "1.7.0.0",
         "changelog": "- \"Lesen\" in der Jellyfin-Oberfläche öffnet jetzt diesen Reader, auch für HTML und CBR. Abschaltbar in den Plugin-Einstellungen",
