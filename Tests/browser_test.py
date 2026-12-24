@@ -13,7 +13,7 @@ def call(path, body=None, token=None):
 login = call("Users/AuthenticateByName", {"Username": "test", "Pw": "test-nur-ci"})
 token, server = login["AccessToken"], login["ServerId"]
 books = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book", token=token)["Items"]
-wanted = {"Ein erfundenes Testbuch": "Testseite", "Erfundenes Moor": "Grüße", "erste nacht": "Archive of Our Own"}
+wanted = {"Ein erfundenes Testbuch": "Testseite", "Erfundenes Moor": "Grüße", "erste nacht": "Archive of Our Own", "Heftreihe 001": None, "Moorkarte": None}
 
 with sync_playwright() as p:
     page = p.chromium.launch().new_page(viewport={"width": 1100, "height": 800})
@@ -36,12 +36,29 @@ with sync_playwright() as p:
             page.wait_for_timeout(1000)
             page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
             page.wait_for_selector("#buecherregalReader", timeout=15000)
-            page.frame_locator("#buecherregalReader").frame_locator(".stage iframe").locator(f"text={text}").first.wait_for(timeout=20000)
+            reader = page.frame_locator("#buecherregalReader")
+            if text:
+                reader.frame_locator(".stage iframe").locator(f"text={text}").first.wait_for(timeout=20000)
+            else:
+                reader.locator(".stage img, .stage canvas").first.wait_for(timeout=20000)
+                reader.locator('[aria-label="Weiterblättern"]').click()
+                page.wait_for_timeout(800)
+                assert reader.locator("output").inner_text() == "50 %"
             page.wait_for_timeout(500)
             page.screenshot(path=f"dist/bilder/{name}-reader.png")
             page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
             page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
             assert f"id={item}" in page.url, page.url
+            if text is None:
+                # Weiterlesen an derselben Stelle, danach von vorn.
+                for button, expected in ((".btnPlay", "50 %"), (".btnReplay", "0 %")):
+                    page.wait_for_timeout(1500)
+                    page.locator(f"#itemDetailPage:not(.hide) .mainDetailButtons {button}:visible").first.click(timeout=10000)
+                    reader.locator(".stage img, .stage canvas").first.wait_for(timeout=20000)
+                    page.wait_for_timeout(500)
+                    assert reader.locator("output").inner_text() == expected, (button, reader.locator("output").inner_text())
+                    reader.locator('[aria-label="Buch schließen"]').click()
+                    page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
             print("Geöffnet und geschlossen:", name)
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")

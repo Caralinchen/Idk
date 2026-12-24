@@ -15,7 +15,7 @@ public sealed class ProgressUpdate
     public double Percent { get; set; }
 }
 
-/// <summary>Liefert die Bücherseite aus und verwaltet den Lesestand.</summary>
+/// <summary>Liefert den Reader aus und verwaltet den Lesestand.</summary>
 [ApiController]
 [Route("Buecher")]
 public class BuecherController : ControllerBase
@@ -23,7 +23,7 @@ public class BuecherController : ControllerBase
     // Verbietet eingebetteten Skripten und Nachladern in Büchern die Ausführung.
     private const string Policy = "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' blob: data:; "
         + "img-src 'self' blob: data:; media-src blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline' blob:; "
-        + "frame-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'self'";
+        + "frame-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'self'";
 
     private static readonly Dictionary<string, string> _files = new(StringComparer.Ordinal)
     {
@@ -34,21 +34,22 @@ public class BuecherController : ControllerBase
         ["epub.min.js"] = "text/javascript",
         ["pdf.min.mjs"] = "text/javascript",
         ["pdf.worker.min.mjs"] = "text/javascript",
-        ["icon.svg"] = "image/svg+xml",
-        ["app.webmanifest"] = "application/manifest+json",
         ["LIZENZEN.txt"] = "text/plain; charset=utf-8"
     };
 
     private readonly ProgressStore _store;
     private readonly BookFiles _books;
+    private readonly ReadingPosition _position;
 
-    public BuecherController(ProgressStore store, BookFiles books)
+    public BuecherController(ProgressStore store, BookFiles books, ReadingPosition position)
     {
+        _position = position;
         _store = store;
         _books = books;
     }
 
-    [HttpGet]
+    /// <summary>Der Reader. Er läuft nur eingebettet in der Jellyfin-Oberfläche.</summary>
+    [HttpGet("Leser")]
     [AllowAnonymous]
     public ActionResult Index()
     {
@@ -117,6 +118,11 @@ public class BuecherController : ControllerBase
             return Forbid();
         }
 
+        if (!_position.Set(user, itemId, update.Percent))
+        {
+            return NotFound();
+        }
+
         _store.Set(user, itemId, update.Position, update.Percent);
         return NoContent();
     }
@@ -131,6 +137,7 @@ public class BuecherController : ControllerBase
         }
 
         _store.Remove(user, itemId);
+        _position.Set(user, itemId, 0);
         return NoContent();
     }
 

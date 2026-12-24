@@ -6,8 +6,8 @@ changelog = pathlib.Path("CHANGELOG.md").read_text("utf-8").split("\n## ")[1].sp
 info = {
     "guid": "3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14",
     "name": "Bücherregal",
-    "overview": "Bücherseite mit Reader, Buchreihen und Metadaten",
-    "description": "Eigene Bücherseite mit Reader und Lesestand. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
+    "overview": "Besserer Reader für Bücher und Comics, Buchreihen und Metadaten",
+    "description": "Ersetzt die eingebauten Reader für EPUB, HTML, PDF, CBZ und CBR. Erkennt Buchreihen und lädt deutsche und englische Metadaten.",
     "owner": repo.split("/")[0],
     "category": "Books",
 }

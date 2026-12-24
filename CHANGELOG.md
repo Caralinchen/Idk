@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.8.0.0
+- Die eigene Bücherseite unter /Buecher ist entfernt, gelesen wird direkt in Jellyfin
+- Angefangene Bücher stehen in Jellyfin unter "Weiterlesen"
+- "Von vorn beginnen" funktioniert
+
 ## 1.7.0.0
 - "Lesen" in der Jellyfin-Oberfläche öffnet jetzt diesen Reader, auch für HTML und CBR. Abschaltbar in den Plugin-Einstellungen
 

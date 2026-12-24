@@ -17,6 +17,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<OpenLibraryClient>();
         serviceCollection.AddSingleton<ProgressStore>();
         serviceCollection.AddSingleton<BookFiles>();
+        serviceCollection.AddSingleton<ReadingPosition>();
         serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();
     }
 }

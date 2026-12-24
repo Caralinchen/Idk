@@ -34,7 +34,11 @@ plugin = next(p for p in call("Plugins") if p["Name"] == "Bücherregal")
 print("Plugin:", plugin["Version"], plugin["Status"])
 assert plugin["Status"] == "Active"
 assert call("Buecher/Lesestand") == {}
-assert b"app.js" in call("Buecher")
+assert b"app.js" in call("Buecher/Leser")
+try:
+    call("Buecher"); sys.exit("/Buecher gibt es noch")
+except urllib.error.HTTPError as e:
+    assert e.code == 404
 assert len(call("Buecher/Datei/epub.min.js")) > 100000
 
 call("Library/VirtualFolders?name=Buecher&collectionType=books&refreshLibrary=true", "POST", {"LibraryOptions": {"PathInfos": [{"Path": "/buecher"}], "PreferredMetadataLanguage": "de"}})
@@ -50,7 +54,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 11 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 12 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
@@ -78,8 +82,11 @@ assert opened["Kind"] == "epub" and any(f["Name"] == "a.xhtml" for f in opened["
 assert b"Testseite" in call(f"Buecher/Inhalt/{opened['Ticket']}/a.xhtml")
 call(f"Buecher/Lesestand/{book}", "PUT", {"Position": "epubcfi(/6/2)", "Percent": 42.5})
 assert call("Buecher/Lesestand")[book]["Percent"] == 42.5
+resume = f"UserItems/Resume?userId={login['User']['Id']}&mediaTypes=Book"
+assert [i["Id"] for i in call(resume)["Items"]] == [book]
 call(f"Buecher/Lesestand/{book}", "DELETE")
 assert call("Buecher/Lesestand") == {}
+assert call(resume)["Items"] == []
 token = None
 try:
     call("Buecher/Lesestand"); sys.exit("Lesestand ist ohne Anmeldung lesbar")

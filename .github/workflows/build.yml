@@ -21,7 +21,17 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q rar
           mkdir -p dist/rar/Heft && cd dist/rar
-          for i in 1 2 3; do head -c 60000 /dev/urandom > "Heft/Seite $i.jpg"; done
+          pip install -q pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          pages = []
+          for i in range(1, 4):
+              page = Image.new("RGB", (700, 1000), (240, 230 - i * 20, 200))
+              ImageDraw.Draw(page).text((200, 450), f"Seite {i}", fill="black", font_size=80)
+              page.save(f"Heft/Seite {i}.jpg")
+              pages.append(page)
+          pages[0].save("karte.pdf", save_all=True, append_images=pages[1:])
+          PY
           echo x > info.txt
           rar a -r -ep1 -inul normal.cbr Heft info.txt
           rar a -s -r -ep1 -inul solid.cbr Heft info.txt
@@ -32,6 +42,7 @@ jobs:
           mkdir -p dist/config/plugins/Buecherregal dist/buecher
           cp Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll dist/config/plugins/Buecherregal/
           python3 Tests/testbuecher.py dist/buecher
+          mkdir -p dist/buecher/PDF && cp dist/rar/karte.pdf dist/buecher/PDF/Moorkarte.pdf
           mkdir -p "dist/buecher/Comic/Heftreihe" && cp dist/rar/normal.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 001.cbr" && cp dist/rar/solid.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 002.cbr"
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py

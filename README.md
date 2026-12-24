@@ -1,23 +1,21 @@
 # Bücherregal für Jellyfin
 
-Ein Plugin für Jellyfin 12.4 oder neuer. Es bringt eine eigene Bücherseite mit Reader mit, erkennt Buchreihen und lädt Metadaten: für deutsche Bücher von der Deutschen Nationalbibliothek (DNB), für englische von Open Library.
+Ein Plugin für Jellyfin 12.4 oder neuer. Es ersetzt die eingebauten Reader der Jellyfin-Weboberfläche durch einen besseren, erkennt Buchreihen und lädt Metadaten: für deutsche Bücher von der Deutschen Nationalbibliothek (DNB), für englische von Open Library.
 
 > **KI-Hinweis:** Dieses Plugin wurde mit KI erstellt. Code, Tests und Texte stammen von Claude (Anthropic). Details stehen unter [KI-Hinweis](#ki-hinweis).
 
 <p>
-  <img src="docs/uebersicht.png" width="280" alt="Übersicht mit Weiterlesen und allen Büchern">
   <img src="docs/reader.png" width="280" alt="Reader in der Farbe Sepia">
 </p>
 
-Die Bücher auf den Bildern sind erfunden.
+Das Buch auf dem Bild ist erfunden.
 
 ## Funktionen
 
 - **Reader** für EPUB, HTML, PDF, CBZ und CBR mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
 - **Blättern oder Scrollen**, umschaltbar im Reader unter "Aa"
 - **Schnelles Öffnen**, weil nur das Kapitel oder die Seite geladen wird, die du liest
-- **Weiterlesen** auf jedem Gerät, der Lesestand liegt je Benutzer auf deinem Server
-- **Übersicht** nach Autoren, Reihen und Genres, mit Suche
+- **Weiterlesen** auf jedem Gerät und auf der Jellyfin-Startseite, der Lesestand liegt je Benutzer auf deinem Server
 - **Buchreihen** werden erkannt und in Bandreihenfolge sortiert
 - **Metadaten** wie Klappentext, Autor, Verlag und Jahr, deutsch von der DNB und englisch von Open Library, soweit vorhanden
 - **Cover** für englische Bücher, wenn im EPUB keins steckt
@@ -47,13 +45,9 @@ Die Bücher auf den Bildern sind erfunden.
 
 ## In Jellyfin lesen
 
-Der Reader ersetzt die eingebauten Reader der Jellyfin-Weboberfläche. Ein Klick auf Abspielen oder Lesen bei einem Buch öffnet ihn direkt. In den Plugin-Einstellungen lässt sich das abschalten. Apps, die nicht die Weboberfläche nutzen, behalten ihren eigenen Reader.
+Ein Klick auf Abspielen bei einem Buch öffnet ihn direkt. In den Plugin-Einstellungen lässt sich das abschalten. Apps, die nicht die Weboberfläche nutzen, behalten ihren eigenen Reader.
 
 Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die Dateien auf dem Server bleiben unverändert.
-
-## Bücherseite öffnen
-
-Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10:8096/Buecher`. Du meldest dich mit deinem normalen Jellyfin-Konto an.
 
 ## HTML-Bücher
 

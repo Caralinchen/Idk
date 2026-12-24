@@ -25,7 +25,9 @@ window.buecherregalPlayer = async () => class {
         frame.title = this.item.Name;
         frame.allow = 'fullscreen; screen-wake-lock';
         frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999999;background:#fff';
-        frame.src = '../Buecher?lesen=' + encodeURIComponent(this.item.Id);
+        // Jellyfin übergibt 0, wenn ein angefangenes Buch von vorn beginnen soll.
+        const restart = !options.startPositionTicks && this.item.UserData?.PlaybackPositionTicks > 0;
+        frame.src = '../Buecher/Leser?lesen=' + encodeURIComponent(this.item.Id) + (restart ? '&anfang=1' : '');
         this.frame = frame;
         this.focused = document.activeElement;
         this.overflow = document.body.style.overflow;

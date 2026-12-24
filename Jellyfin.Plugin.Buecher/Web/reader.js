@@ -1,15 +1,15 @@
-import { api, authorization, base, el, read, write } from './app.js?v=1.7.0';
+import { api, authorization, base, el, read, write } from './app.js?v=1.8.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.7.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.8.0`, onload: ok, onerror: no })));
 }
 
-// Buch schon beim Antippen vorbereiten, damit "Lesen" sofort reagiert.
+// Das Buch auf dem Server öffnen und die passende Bibliothek laden.
 let warm = null;
-export function prepare(book) {
+function prepare(book) {
     const open = api('Buecher/Oeffnen/' + book.id).then(r => r.json());
     open.then(o => {
         if (o.Kind === 'epub' || o.Kind === 'html') { window.ePub || library(); fetch(`${base}Buecher/Inhalt/${o.Ticket}/META-INF/container.xml`).catch(() => {}); }
