@@ -9,6 +9,10 @@
                 <h2>Bücherregal</h2>
                 <p><a href="../Buecher" target="_blank" class="button-link emby-button">Bücherseite öffnen</a></p>
                 <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="ReplaceReader"><span>Bücher in Jellyfin mit diesem Reader öffnen</span></label>
+                    <div class="fieldDescription">Ersetzt die eingebauten Reader. Wirkt nach dem Neuladen der Jellyfin-Seite.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" id="DetectSeries"><span>Reihe und Band erkennen</span></label>
                     <div class="fieldDescription">Liest beides aus EPUB-Angaben sowie Datei- und Ordnernamen.</div>
                 </div>
@@ -31,7 +35,7 @@
     <script type="text/javascript">
         (function () {
             var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
-            var fields = ['DetectSeries', 'SortBySeries', 'LoadBlurb', 'SearchByTitle'];
+            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'LoadBlurb', 'SearchByTitle'];
             var page = document.querySelector('#BuecherregalPage');
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();

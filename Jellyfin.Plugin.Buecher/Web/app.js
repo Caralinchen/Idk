@@ -1,4 +1,4 @@
-import { openReader, prepare } from './reader.js?v=1.6.0';
+import { openReader, prepare } from './reader.js?v=1.7.0';
 
 export const base = location.pathname.replace(/\/Buecher\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.6.0"` + (state.token ? `, Token="${state.token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.7.0"` + (state.token ? `, Token="${state.token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -38,12 +38,17 @@ export async function api(path, options = {}) {
 }
 
 // Anmeldung: vorhandene Jellyfin-Anmeldung im selben Browser übernehmen, sonst nachfragen.
+const embedded = window.parent !== window ? new URLSearchParams(location.search).get('lesen') : null;
+
 async function start() {
-    const tokens = [read('buecher_token')];
+    const tokens = [];
+    // In Jellyfin eingebettet zählt das Konto, das dort gerade angemeldet ist.
+    if (embedded) { try { tokens.push(window.parent.ApiClient?.accessToken()); } catch { /* andere Herkunft */ } }
     try { tokens.push(...(JSON.parse(read('jellyfin_credentials') || '{}').Servers || []).map(s => s.AccessToken)); } catch { /* egal */ }
+    tokens.push(read('buecher_token'));
     for (const token of tokens.filter(Boolean)) {
         state.token = token;
-        try { state.user = await (await api('Users/Me')).json(); return load(); } catch (e) {
+        try { state.user = await (await api('Users/Me')).json(); return embedded ? single(embedded) : load(); } catch (e) {
             if (e.status !== 401 && e.status !== 403) return fail('Der Jellyfin-Server antwortet nicht.');
         }
     }
@@ -93,6 +98,24 @@ async function load() {
 
 const views = [['', 'Übersicht'], ['autoren', 'Autoren'], ['reihen', 'Reihen'], ['genres', 'Genres']];
 let main, nav;
+
+// Nur ein Buch zeigen, wenn es aus der Jellyfin-Oberfläche geöffnet wurde.
+async function single(id) {
+    const tell = (what, percent) => window.parent.postMessage({ buecherregal: what, prozent: percent }, location.origin);
+    app.replaceChildren();
+    try {
+        const [item, progress] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${state.user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json())]);
+        state.progress = progress;
+        const b = { id: item.Id, title: item.Name, played: !!item.UserData?.Played };
+        main = null;
+        openReader(b, progress[b.id], saver(b), async finished => {
+            if (finished && !b.played) { try { await api(`UserPlayedItems/${b.id}?userId=${state.user.Id}`, { method: 'POST' }); await api('Buecher/Lesestand/' + b.id, { method: 'DELETE' }); } catch { /* bleibt ungelesen */ } }
+            tell('zu', finished ? 100 : state.progress[b.id]?.Percent || 0);
+        });
+    } catch {
+        app.replaceChildren(el('div', { className: 'hint' }, el('p', {}, 'Das Buch konnte nicht geladen werden.'), el('button', { className: 'btn', onclick: () => tell('zu', 0) }, 'Schließen')));
+    }
+}
 
 function shell() {
     main = el('main'); nav = el('nav', { 'aria-label': 'Ansichten' });
@@ -233,12 +256,13 @@ async function setPlayed(b, played) {
     refresh();
 }
 
+const saver = b => (position, percent, last) => {
+    state.progress[b.id] = { Position: position, Percent: percent, Updated: new Date().toISOString() };
+    return api('Buecher/Lesestand/' + b.id, { method: 'PUT', json: { Position: position, Percent: percent }, keepalive: !!last });
+};
+
 function readBook(b) {
-    const save = (position, percent, last) => {
-        state.progress[b.id] = { Position: position, Percent: percent, Updated: new Date().toISOString() };
-        return api('Buecher/Lesestand/' + b.id, { method: 'PUT', json: { Position: position, Percent: percent }, keepalive: !!last });
-    };
-    openReader(b, state.progress[b.id], save, async finished => {
+    openReader(b, state.progress[b.id], saver(b), async finished => {
         if (finished && !b.played) { try { await setPlayed(b, true); } catch { /* bleibt ungelesen */ } }
         refresh();
     });

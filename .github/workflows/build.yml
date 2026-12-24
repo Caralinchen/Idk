@@ -35,6 +35,17 @@ jobs:
           mkdir -p "dist/buecher/Comic/Heftreihe" && cp dist/rar/normal.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 001.cbr" && cp dist/rar/solid.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 002.cbr"
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py
+      - name: Test in der Jellyfin-Oberfläche
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          python3 Tests/browser_test.py
+      - name: Bilder vom Browsertest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bilder
+          path: dist/bilder
+          if-no-files-found: ignore
       - name: Serverlog
         if: always()
         run: |

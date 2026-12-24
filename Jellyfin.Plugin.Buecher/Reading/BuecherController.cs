@@ -29,6 +29,7 @@ public class BuecherController : ControllerBase
     {
         ["app.js"] = "text/javascript",
         ["reader.js"] = "text/javascript",
+        ["jellyfin.js"] = "text/javascript",
         ["app.css"] = "text/css",
         ["epub.min.js"] = "text/javascript",
         ["pdf.min.mjs"] = "text/javascript",

@@ -94,6 +94,7 @@ var ix=W2("Buch/index.html","<a href=\"k2.html#a\">2</a><a href='teil%201/k1.htm
 Eq("kapitel",string.Join(",",HtmlBook.Chapters(ix).Select(k=>k.Name)),"index.html,k2.html,teil 1/k1.html"); Eq("bild",HtmlBook.Read(ix,"bild.png")?.Length,1); Eq("fremd",HtmlBook.Read(ix,"geheim.html"),null); Eq("ausbruch",HtmlBook.Read(ix,"../alt.html"),null); Eq("absolut",HtmlBook.Read(ix,"/etc/hostname"),null);
 Eq("ist buch",string.Join(",",new[]{"alt.html","Buch/index.html","Buch/k2.html","Buch/teil 1/k1.html","Seite_files/f.html"}.Select(x=>HtmlBookResolver.IsBook(Path.Combine(root,"h",x)))),"True,True,False,False,False");
 XDocument.Parse(Encoding.UTF8.GetString(HtmlBook.Read(ix,"buecherregal-inhalt.opf")!));
+Eq("web skript",System.Text.RegularExpressions.Regex.IsMatch(WebClientFilter.AddScript("<!doctype html><html><head><title>x</title></head>"),"<head><script src=\"../Buecher/Datei/jellyfin.js"),true); Eq("web config",WebClientFilter.AddPlayer("{\"plugins\":[\"a/plugin\"],\"themes\":[{\"name\":\"Ü\"}]}").Contains("buecherregalPlayer"),true); var einmal=WebClientFilter.AddPlayer("{\"plugins\":[]}"); Eq("nur einmal",ReferenceEquals(WebClientFilter.AddPlayer(einmal),einmal),true);
 var bremse=new Slow(); Eq("pause bei 429",await new PoliteFetcher(bremse).GetAsync("https://x.invalid/",default),"ok"); Eq("versuche",bremse.N,2);
 var asm=typeof(Plugin).Assembly; Eq("configseite",asm.GetManifestResourceNames().Contains("Jellyfin.Plugin.Buecher.Configuration.configPage.html"),true);
 foreach(var t in asm.GetTypes()) _=t.GetInterfaces();

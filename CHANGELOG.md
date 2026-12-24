@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.7.0.0
+- "Lesen" in der Jellyfin-Oberfläche öffnet jetzt diesen Reader, auch für HTML und CBR. Abschaltbar in den Plugin-Einstellungen
+
 ## 1.6.1.0
 - Fanfiction von Archive of Our Own: Titel, Autor und Zusammenfassung kommen aus der HTML-Datei
 - Ordner wie "Weitere Versionen" gelten nicht als Reihe, es zählt der Ordner darüber

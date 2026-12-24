@@ -45,6 +45,12 @@ Die Bücher auf den Bildern sind erfunden.
 
 </details>
 
+## In Jellyfin lesen
+
+Der Reader ersetzt die eingebauten Reader der Jellyfin-Weboberfläche. Ein Klick auf Abspielen oder Lesen bei einem Buch öffnet ihn direkt. In den Plugin-Einstellungen lässt sich das abschalten. Apps, die nicht die Weboberfläche nutzen, behalten ihren eigenen Reader.
+
+Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die Dateien auf dem Server bleiben unverändert.
+
 ## Bücherseite öffnen
 
 Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10:8096/Buecher`. Du meldest dich mit deinem normalen Jellyfin-Konto an.
@@ -55,7 +61,7 @@ Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10
 - Ein Ordner mit `index.html` ist ebenfalls ein Buch. Die Kapitel sind die HTML-Dateien, auf die `index.html` verweist, in dieser Reihenfolge.
 - Bilder und Stile müssen im selben Ordner liegen. Skripte und Inhalte aus dem Internet werden nicht geladen.
 - Bei Fanfiction von Archive of Our Own kommen Titel, Autor und Zusammenfassung aus der Datei. Solche Titel werden nicht an Buchkataloge geschickt.
-- Neue HTML-Bücher erscheinen nach dem nächsten Bibliotheks-Scan. Lesen lassen sie sich nur auf der Bücherseite.
+- Neue HTML-Bücher erscheinen nach dem nächsten Bibliotheks-Scan.
 
 ## Erkannte Dateinamen
 

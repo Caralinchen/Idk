@@ -3,6 +3,7 @@ using Jellyfin.Plugin.Buecher.OpenLibrary;
 using Jellyfin.Plugin.Buecher.Reading;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Buecher;
@@ -16,5 +17,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<OpenLibraryClient>();
         serviceCollection.AddSingleton<ProgressStore>();
         serviceCollection.AddSingleton<BookFiles>();
+        serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();
     }
 }

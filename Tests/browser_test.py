@@ -1,0 +1,50 @@
+"""Öffnet Bücher in der echten Jellyfin-Weboberfläche und prüft, dass dieser Reader erscheint."""
+import json, os, sys, urllib.request
+from playwright.sync_api import sync_playwright
+
+URL = "http://localhost:8096"
+os.makedirs("dist/bilder", exist_ok=True)
+
+def call(path, body=None, token=None):
+    auth = 'MediaBrowser Client="Test", Device="CI", DeviceId="ci2", Version="1"' + (f', Token="{token}"' if token else "")
+    request = urllib.request.Request(f"{URL}/{path}", None if body is None else json.dumps(body).encode(), {"Authorization": auth, "Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(request).read())
+
+login = call("Users/AuthenticateByName", {"Username": "test", "Pw": "test-nur-ci"})
+token, server = login["AccessToken"], login["ServerId"]
+books = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book", token=token)["Items"]
+wanted = {"Ein erfundenes Testbuch": "Testseite", "Erfundenes Moor": "Grüße", "erste nacht": "Archive of Our Own"}
+
+with sync_playwright() as p:
+    page = p.chromium.launch().new_page(viewport={"width": 1100, "height": 800})
+    log = []
+    page.on("console", lambda m: log.append(m.text[:200]) if m.type in ("error", "warning") else None)
+    page.goto(f"{URL}/web/")
+    page.wait_for_selector("input[type=password]", state="attached", timeout=60000)
+    if not page.locator("#txtManualName").is_visible():
+        page.locator(".btnManual").click()
+    page.fill("#txtManualName", "test")
+    page.fill("#txtManualPassword", "test-nur-ci")
+    page.keyboard.press("Enter")
+    page.wait_for_function("location.hash.includes('home')", timeout=60000)
+    try:
+        for name, text in wanted.items():
+            item = next(b["Id"] for b in books if b["Name"] == name)
+            page.goto(f"{URL}/web/#/details?id={item}&serverId={server}")
+            page.wait_for_timeout(3000)
+            page.screenshot(path=f"dist/bilder/{name}-detail.png")
+            page.locator(".page:not(.hide) .btnPlay:visible, .page:not(.hide) .btnReplay:visible, .page:not(.hide) [data-action=resume].btnPlay:visible").first.click()
+            page.wait_for_selector("#buecherregalReader", timeout=15000)
+            page.frame_locator("#buecherregalReader").frame_locator(".stage iframe").locator(f"text={text}").first.wait_for(timeout=20000)
+            page.wait_for_timeout(500)
+            page.screenshot(path=f"dist/bilder/{name}-reader.png")
+            page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
+            page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+            assert f"id={item}" in page.url, page.url
+            print("Geöffnet und geschlossen:", name)
+    except Exception:
+        page.screenshot(path="dist/bilder/fehler.png")
+        print("\n".join(log[-20:]))
+        print(page.evaluate("[...document.querySelectorAll('.page:not(.hide) button')].map(b=>b.className+' | '+b.title).slice(0,30).join('\\n')"))
+        raise
+print("Browsertest bestanden")
