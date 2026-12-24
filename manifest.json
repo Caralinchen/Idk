@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.6.0.0",
+        "changelog": "- Behoben: Bei großen Bibliotheken wurden alle Cover auf einmal geladen, dadurch öffneten sich Bücher nicht\n- CBR und CB7 lesen\n- Übersicht fasst Reihen zu einer Kachel zusammen, abschaltbar\n- Wartet kurz, wenn ein Katalog um eine Pause bittet\n- Heftnummern wie \"Batman 046\" werden als Band erkannt",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.6.0.0/buecherregal_1.6.0.0.zip",
+        "checksum": "f288944be09e85edcda2b307ead86484",
+        "timestamp": "2026-12-24T13:10:44Z"
+      },
+      {
         "version": "1.5.0.0",
         "changelog": "- HTML-Bücher: einzelne Dateien oder Ordner mit index.html und Kapiteln\n- Im Reader zwischen Blättern und Scrollen wechseln, für EPUB, PDF und CBZ",
         "targetAbi": "12.4.0.0",
