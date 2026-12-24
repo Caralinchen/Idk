@@ -27,13 +27,14 @@ with sync_playwright() as p:
     page.fill("#txtManualPassword", "test-nur-ci")
     page.keyboard.press("Enter")
     page.wait_for_function("location.hash.includes('home')", timeout=60000)
+    page.wait_for_timeout(4000)
     try:
         for name, text in wanted.items():
             item = next(b["Id"] for b in books if b["Name"] == name)
-            page.goto(f"{URL}/web/#/details?id={item}&serverId={server}")
-            page.wait_for_timeout(3000)
-            page.screenshot(path=f"dist/bilder/{name}-detail.png")
-            page.locator(".page:not(.hide) .btnPlay:visible, .page:not(.hide) .btnReplay:visible, .page:not(.hide) [data-action=resume].btnPlay:visible").first.click()
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text=name).first.wait_for(timeout=30000)
+            page.wait_for_timeout(1000)
+            page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
             page.wait_for_selector("#buecherregalReader", timeout=15000)
             page.frame_locator("#buecherregalReader").frame_locator(".stage iframe").locator(f"text={text}").first.wait_for(timeout=20000)
             page.wait_for_timeout(500)
@@ -44,6 +45,7 @@ with sync_playwright() as p:
             print("Geöffnet und geschlossen:", name)
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
+        print(page.url)
         print("\n".join(log[-20:]))
         print(page.evaluate("[...document.querySelectorAll('.page:not(.hide) button')].map(b=>b.className+' | '+b.title).slice(0,30).join('\\n')"))
         raise
