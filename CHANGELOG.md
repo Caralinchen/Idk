@@ -4,6 +4,7 @@
 - Behoben: Bei großen Bibliotheken wurden alle Cover auf einmal geladen, dadurch öffneten sich Bücher nicht
 - CBR und CB7 lesen
 - Übersicht fasst Reihen zu einer Kachel zusammen, abschaltbar
+- Wartet kurz, wenn ein Katalog um eine Pause bittet
 - Heftnummern wie "Batman 046" werden als Band erkannt
 
 ## 1.5.0.0
