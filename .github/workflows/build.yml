@@ -42,7 +42,7 @@ jobs:
           mkdir -p dist/config/plugins/Buecherregal dist/buecher
           cp Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll dist/config/plugins/Buecherregal/
           python3 Tests/testbuecher.py dist/buecher
-          mkdir -p dist/buecher/PDF && cp dist/rar/karte.pdf dist/buecher/PDF/Moorkarte.pdf
+          mkdir -p dist/buecher/Moorkarte && cp dist/rar/karte.pdf dist/buecher/Moorkarte/karte.pdf
           mkdir -p "dist/buecher/Comic/Heftreihe" && cp dist/rar/normal.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 001.cbr" && cp dist/rar/solid.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 002.cbr"
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py
