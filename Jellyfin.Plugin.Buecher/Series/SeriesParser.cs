@@ -28,6 +28,13 @@ public static partial class SeriesParser
         var folders = parts.Take(parts.Count - 1).ToList();
         var names = new List<string> { file };
 
+        // Ordner, die nur Formate oder Fassungen sammeln, sagen nichts über die Reihe.
+        while (folders.Count > 0 && SideFolderRegex().IsMatch(folders[^1]))
+        {
+            folders.RemoveAt(folders.Count - 1);
+            ownFolder = false;
+        }
+
         if (ownFolder && folders.Count > 0)
         {
             names.Add(folders[^1]);
@@ -41,7 +48,7 @@ public static partial class SeriesParser
             known.Add(folders[^2]);
         }
 
-        var folder = folders.Count > 0 && !known.Any(a => TextTools.SamePerson(a, folders[^1])) ? folders[^1].Trim() : null;
+        var folder = folders.Count > 0 && !known.Any(a => TextTools.SamePerson(a, folders[^1])) ? folders[^1].Replace('_', ' ').Trim() : null;
         if (folders.Count == 1)
         {
             known.Add(folders[0]);
@@ -52,6 +59,8 @@ public static partial class SeriesParser
 
     private static SeriesInfo? ParseName(string raw, string? folder, List<string> authors)
     {
+        // Downloads von Archive of Our Own enden auf " - Autor (Nummer)".
+        raw = ArchiveEndRegex().Replace(raw, string.Empty);
         var name = YearRegex().Replace(raw.Replace('_', ' '), string.Empty).Trim();
         name = StripAuthor(name, authors);
 
@@ -123,6 +132,12 @@ public static partial class SeriesParser
         var parts = SeparatorRegex().Split(name, 2);
         return parts.Length == 2 && authors.Any(a => TextTools.SamePerson(a, parts[0])) ? parts[1].Trim() : name;
     }
+
+    [GeneratedRegex(@"^(?:(?:weitere|andere|alte|other)[ _](?:versionen|fassungen|versions)|versionen|versions|formate|html|epub|pdf)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SideFolderRegex();
+
+    [GeneratedRegex(@"\s+-\s+(?:(?!\s-\s).)+\([0-9]{5,}\)$")]
+    private static partial Regex ArchiveEndRegex();
 
     [GeneratedRegex(@"\s*[\(\[](?:1[5-9]|20)[0-9]{2}[\)\]]\s*$")]
     private static partial Regex YearRegex();

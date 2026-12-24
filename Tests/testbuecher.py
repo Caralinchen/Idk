@@ -22,3 +22,8 @@ folder = pathlib.Path(sys.argv[1]) / "HTML"
 (folder / "einzeln.html").write_bytes('<html lang="de"><head><title>Erfundenes Moor</title><meta name="author" content="Testautor"><meta charset="windows-1252"></head><body>Gr\u00fc\u00dfe</body></html>'.encode("cp1252"))
 (folder / "Moorbuch/index.html").write_text('<a href="k1.html">Kapitel</a>', "utf-8")
 (folder / "Moorbuch/k1.html").write_text("<p>Kapiteltext</p>", "utf-8")
+
+for number, name in ((1, "erste nacht"), (2, "zweite nacht")):
+    path = pathlib.Path(sys.argv[1]) / f"Fanfiction/stille_naechte/Weitere Versionen/0{number} - {name} - Anonym ({53112060 + number}).html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'<html><body><p><a href="http://archiveofourown.org/">Archive of Our Own</a></p><h1>{name}</h1><div class="byline">by <a rel="author" href="x">Anonym</a></div><p>Summary</p><blockquote class="userstuff"><p>Kurz.</p></blockquote></body></html>', "utf-8")

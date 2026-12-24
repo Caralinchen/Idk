@@ -8,6 +8,12 @@ namespace Jellyfin.Plugin.Buecher.Epub;
 /// <summary>Die Angaben aus einer EPUB-Datei, die das Plugin braucht.</summary>
 public sealed record EpubInfo(string? Title, IReadOnlyList<string> Authors, string? Isbn, string? Series, decimal? Volume, string? Language)
 {
+    /// <summary>Gets die Beschreibung, falls die Datei eine enthält.</summary>
+    public string? Overview { get; init; }
+
+    /// <summary>Gets a value indicating whether es Fanfiction ist. Die steht in keinem Buchkatalog.</summary>
+    public bool IsFanfiction { get; init; }
+
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
 
     /// <summary>Liest eine EPUB-Datei. Liefert null, wenn die Datei kein lesbares EPUB ist.</summary>

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.6.1.0
+- Fanfiction von Archive of Our Own: Titel, Autor und Zusammenfassung kommen aus der HTML-Datei
+- Ordner wie "Weitere Versionen" gelten nicht als Reihe, es zählt der Ordner darüber
+
 ## 1.6.0.0
 - Behoben: Bei großen Bibliotheken wurden alle Cover auf einmal geladen, dadurch öffneten sich Bücher nicht
 - CBR und CB7 lesen

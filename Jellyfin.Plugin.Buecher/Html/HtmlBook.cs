@@ -38,6 +38,11 @@ public static partial class HtmlBook
 
             var title = Meta("dc.title", "og:title") ?? Text(TitleRegex().Match(html).Groups[1].Value);
             var author = Meta("author", "dc.creator");
+            if (html.Contains("archiveofourown.org", StringComparison.OrdinalIgnoreCase))
+            {
+                return ReadArchive(html, path);
+            }
+
             return new EpubInfo(
                 string.IsNullOrWhiteSpace(title) ? null : title,
                 author is null ? [] : [TextTools.NaturalName(author)],
@@ -50,6 +55,34 @@ public static partial class HtmlBook
         {
             return null;
         }
+    }
+
+    // Downloads von Archive of Our Own haben einen eigenen Kopf mit Titel, Autor und Zusammenfassung.
+    private static EpubInfo ReadArchive(string html, string path)
+    {
+        var (fileTitle, fileAuthor) = SplitArchiveName(Path.GetFileNameWithoutExtension(path));
+        var title = Text(TagRegex().Replace(HeadingRegex().Match(html).Groups[1].Value, string.Empty));
+        var authors = AuthorRegex().Matches(html).Select(m => Text(m.Groups[1].Value)).Where(a => a.Length > 0).Distinct().Take(5).ToList();
+        if (authors.Count == 0 && fileAuthor is not null)
+        {
+            authors.Add(fileAuthor);
+        }
+
+        var summary = SummaryRegex().Match(html).Groups[1].Value;
+        summary = string.Join("\n\n", BreakRegex().Split(summary).Select(p => Text(TagRegex().Replace(p, string.Empty))).Where(p => p.Length > 0));
+        var language = ArchiveLanguageRegex().Match(html).Groups[1].Value.Trim();
+        return new EpubInfo(title.Length > 0 ? title : fileTitle, authors, null, null, null, language switch { "Deutsch" => "de", "English" => "en", _ => null })
+        {
+            Overview = summary.Length > 0 ? summary : null,
+            IsFanfiction = true
+        };
+    }
+
+    /// <summary>Zerlegt "01 - Titel - Autor (12345678)".</summary>
+    public static (string Title, string? Author) SplitArchiveName(string name)
+    {
+        var m = ArchiveNameRegex().Match(name);
+        return m.Success ? (m.Groups["title"].Value.Trim(), m.Groups["author"].Value.Trim()) : (name, null);
     }
 
     /// <summary>Liefert die Kapitel in Lesereihenfolge, bezogen auf den Ordner des Buchs.</summary>
@@ -183,6 +216,27 @@ public static partial class HtmlBook
         => Regex.Match(tag, $@"\b{name}\s*=\s*(?:""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase) is { Success: true } m ? Text(m.Groups[1].Value + m.Groups[2].Value) : null;
 
     private static string Text(string html) => SpaceRegex().Replace(WebUtility.HtmlDecode(html), " ").Trim();
+
+    [GeneratedRegex(@"^(?:[0-9]{1,3}\s+-\s+)?(?<title>.+)\s+-\s+(?<author>.+?)\s*\([0-9]{5,}\)$")]
+    private static partial Regex ArchiveNameRegex();
+
+    [GeneratedRegex(@"<h1[^>]*>(.*?)</h1>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex HeadingRegex();
+
+    [GeneratedRegex(@"<a\b[^>]*\brel=[""']author[""'][^>]*>([^<]+)</a>", RegexOptions.IgnoreCase)]
+    private static partial Regex AuthorRegex();
+
+    [GeneratedRegex(@">\s*Summary:?\s*</[a-z0-9]+>\s*<blockquote[^>]*>(.*?)</blockquote>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex SummaryRegex();
+
+    [GeneratedRegex(@"<dt[^>]*>\s*Language:?\s*</dt>\s*<dd[^>]*>([^<]+)</dd>", RegexOptions.IgnoreCase)]
+    private static partial Regex ArchiveLanguageRegex();
+
+    [GeneratedRegex(@"<br\s*/?>|</p>", RegexOptions.IgnoreCase)]
+    private static partial Regex BreakRegex();
+
+    [GeneratedRegex("<[^>]+>")]
+    private static partial Regex TagRegex();
 
     [GeneratedRegex(@"<meta\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex MetaRegex();

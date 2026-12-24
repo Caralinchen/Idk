@@ -124,6 +124,11 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
             return await _client.ByIdAsync(id, ct).ConfigureAwait(false);
         }
 
+        if (epub?.IsFanfiction == true)
+        {
+            return null;
+        }
+
         info.TryGetProviderId("ISBN", out var known);
         var isbn = IsbnTools.Normalize(known) ?? epub?.Isbn;
         var german = BookLanguage.IsGerman(epub?.Language, isbn);

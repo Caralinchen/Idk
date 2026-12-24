@@ -50,7 +50,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 9 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 11 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
@@ -64,6 +64,8 @@ for comic in comics:
     for page in opened["Files"]:
         assert call(f"Buecher/Inhalt/{opened['Ticket']}/{urllib.parse.quote(page['Name'])}") == open(f"dist/rar/{page['Name']}", "rb").read()
 print("CBR gelesen")
+nights = sorted((b.get("SeriesName"), b.get("IndexNumber"), b["Name"], b.get("Overview"), b["People"][0]["Name"]) for b in books if "nacht" in b["Name"])
+assert nights == [("stille naechte", 1, "erste nacht", "Kurz.", "Anonym"), ("stille naechte", 2, "zweite nacht", "Kurz.", "Anonym")], nights
 html = {b["Name"]: b for b in books}
 assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
 opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")

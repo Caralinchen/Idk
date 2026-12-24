@@ -54,6 +54,7 @@ Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10
 - Eine einzelne Datei wie `Autor/Titel.html` ist ein Buch. Titel und Autor kommen aus dem Kopf der Datei.
 - Ein Ordner mit `index.html` ist ebenfalls ein Buch. Die Kapitel sind die HTML-Dateien, auf die `index.html` verweist, in dieser Reihenfolge.
 - Bilder und Stile müssen im selben Ordner liegen. Skripte und Inhalte aus dem Internet werden nicht geladen.
+- Bei Fanfiction von Archive of Our Own kommen Titel, Autor und Zusammenfassung aus der Datei. Solche Titel werden nicht an Buchkataloge geschickt.
 - Neue HTML-Bücher erscheinen nach dem nächsten Bibliotheks-Scan. Lesen lassen sie sich nur auf der Bücherseite.
 
 ## Erkannte Dateinamen

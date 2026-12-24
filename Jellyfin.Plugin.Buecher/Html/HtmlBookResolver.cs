@@ -72,7 +72,7 @@ public class HtmlMetadataProvider : ILocalMetadataProvider<Book>, IHasItemChange
         if (HtmlBook.IsHtml(info.Path) && HtmlBook.TryRead(info.Path) is { } html && (html.Title is not null || html.Authors.Count > 0))
         {
             result.HasMetadata = true;
-            result.Item = new Book { Name = html.Title };
+            result.Item = new Book { Name = html.Title, Overview = html.Overview };
             if (html.Isbn is not null)
             {
                 result.Item.SetProviderId("ISBN", html.Isbn);
