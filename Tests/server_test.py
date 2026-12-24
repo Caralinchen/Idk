@@ -50,14 +50,19 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 5 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 7 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
 finally:
     print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Cover": "Primary" in i.get("ImageTags", {}), "Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
-book = books[0]["Id"]
-assert call(f"Items/{book}/File")[:2] == b"PK"
+html = {b["Name"]: b for b in books}
+assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
+opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")
+assert opened["Kind"] == "html" and "Grüße" in call(f"Buecher/Inhalt/{opened['Ticket']}/einzeln.html").decode("utf-8")
+opened = call(f"Buecher/Oeffnen/{html['Moorbuch']['Id']}")
+assert [f["Name"] for f in opened["Files"]] == ["index.html", "k1.html"]
+book = next(b["Id"] for b in books if b["SeriesName"] == "Testreihe")
 opened = call(f"Buecher/Oeffnen/{book}")
 assert opened["Kind"] == "epub" and any(f["Name"] == "a.xhtml" for f in opened["Files"])
 assert b"Testseite" in call(f"Buecher/Inhalt/{opened['Ticket']}/a.xhtml")

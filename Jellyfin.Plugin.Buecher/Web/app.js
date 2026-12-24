@@ -1,4 +1,4 @@
-import { openReader, prepare } from './reader.js?v=1.4.0';
+import { openReader, prepare } from './reader.js?v=1.5.0';
 
 export const base = location.pathname.replace(/\/Buecher\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -26,7 +26,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.4.0"` + (state.token ? `, Token="${state.token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.5.0"` + (state.token ? `, Token="${state.token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };

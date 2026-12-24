@@ -13,6 +13,11 @@ public sealed record EpubInfo(string? Title, IReadOnlyList<string> Authors, stri
     /// <summary>Liest eine EPUB-Datei. Liefert null, wenn die Datei kein lesbares EPUB ist.</summary>
     public static EpubInfo? TryRead(string? path)
     {
+        if (Html.HtmlBook.IsHtml(path) && File.Exists(path))
+        {
+            return Html.HtmlBook.TryRead(path!);
+        }
+
         if (path is null || !path.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
         {
             return null;

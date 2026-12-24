@@ -13,7 +13,8 @@ Die Bücher auf den Bildern sind erfunden.
 
 ## Funktionen
 
-- **Reader** für EPUB, PDF und CBZ mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
+- **Reader** für EPUB, HTML, PDF und CBZ mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
+- **Blättern oder Scrollen**, umschaltbar im Reader unter "Aa"
 - **Schnelles Öffnen**, weil nur das Kapitel oder die Seite geladen wird, die du liest
 - **Weiterlesen** auf jedem Gerät, der Lesestand liegt je Benutzer auf deinem Server
 - **Übersicht** nach Autoren, Reihen und Genres, mit Suche
@@ -47,6 +48,13 @@ Die Bücher auf den Bildern sind erfunden.
 ## Bücherseite öffnen
 
 Häng `/Buecher` an deine Jellyfin-Adresse an, zum Beispiel `http://192.168.1.10:8096/Buecher`. Du meldest dich mit deinem normalen Jellyfin-Konto an.
+
+## HTML-Bücher
+
+- Eine einzelne Datei wie `Autor/Titel.html` ist ein Buch. Titel und Autor kommen aus dem Kopf der Datei.
+- Ein Ordner mit `index.html` ist ebenfalls ein Buch. Die Kapitel sind die HTML-Dateien, auf die `index.html` verweist, in dieser Reihenfolge.
+- Bilder und Stile müssen im selben Ordner liegen. Skripte und Inhalte aus dem Internet werden nicht geladen.
+- Neue HTML-Bücher erscheinen nach dem nächsten Bibliotheks-Scan. Lesen lassen sie sich nur auf der Bücherseite.
 
 ## Erkannte Dateinamen
 

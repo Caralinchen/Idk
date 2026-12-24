@@ -1,10 +1,10 @@
-import { api, authorization, base, el, read, write } from './app.js?v=1.4.0';
+import { api, authorization, base, el, read, write } from './app.js?v=1.5.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.4.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.5.0`, onload: ok, onerror: no })));
 }
 
 // Buch schon beim Antippen vorbereiten, damit "Lesen" sofort reagiert.
@@ -12,7 +12,7 @@ let warm = null;
 export function prepare(book) {
     const open = api('Buecher/Oeffnen/' + book.id).then(r => r.json());
     open.then(o => {
-        if (o.Kind === 'epub') { window.ePub || library(); fetch(`${base}Buecher/Inhalt/${o.Ticket}/META-INF/container.xml`).catch(() => {}); }
+        if (o.Kind === 'epub' || o.Kind === 'html') { window.ePub || library(); fetch(`${base}Buecher/Inhalt/${o.Ticket}/META-INF/container.xml`).catch(() => {}); }
         else if (o.Kind === 'pdf') pdfLibrary();
     }).catch(() => {});
     warm = { id: book.id, open, time: Date.now() };
@@ -24,17 +24,18 @@ const pdfLibrary = () => import(`${base}Buecher/Datei/pdf.min.mjs`);
 const address = (ticket, name) => `${base}Buecher/Inhalt/${ticket}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 export async function openReader(book, saved, save, onClose) {
-    const settings = { theme: read('buecher_farbe') || 'hell', size: Number(read('buecher_schrift')) || 110 };
-    let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0;
+    const settings = { theme: read('buecher_farbe') || 'hell', size: Number(read('buecher_schrift')) || 110, scroll: read('buecher_modus') === 'scrollen' };
+    let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
+    const frame = el('div', { className: 'frame' }, stage);
     const slider = el('input', { type: 'range', min: 0, max: 100, step: 0.1, value: percent, disabled: true, 'aria-label': 'Stelle im Buch', onchange: e => engine?.seek(Number(e.target.value)) });
     const output = el('output', {}, Math.round(percent) + ' %');
     const note = el('span', { role: 'status' });
     const button = (label, text, onclick) => el('button', { 'aria-label': label, title: label, onclick }, text);
     root.replaceChildren(
         el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', toc), el('span', { className: 'title' }, book.title), button('Darstellung', 'Aa', look)),
-        stage,
+        frame,
         el('div', { className: 'rbar foot' }, button('Zurückblättern', '‹', () => engine?.prev()), slider, output, note, button('Weiterblättern', '›', () => engine?.next())));
     root.className = settings.theme; root.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -47,10 +48,10 @@ export async function openReader(book, saved, save, onClose) {
         const p = pending; pending = null;
         try { await save(p[0], p[1], last); note.textContent = ''; } catch { pending ??= p; note.textContent = 'Nicht gespeichert'; }
     };
-    const moved = (position, value) => {
+    const moved = (where, value) => {
         if (closed) return;
-        percent = value; slider.value = value; output.textContent = Math.round(value) + ' %';
-        pending = [position, value]; clearTimeout(timer); timer = setTimeout(flush, 1200);
+        position = where; percent = value; slider.value = value; output.textContent = Math.round(value) + ' %';
+        pending = [where, value]; clearTimeout(timer); timer = setTimeout(flush, 1200);
     };
     const hide = () => { if (document.visibilityState === 'hidden') flush(true); };
     const keys = e => {
@@ -72,34 +73,56 @@ export async function openReader(book, saved, save, onClose) {
 
     function sheet(...content) {
         const open = root.querySelector('.sheet'); open?.remove();
-        stage.append(el('div', { className: 'sheet' }, el('button', { onclick: e => e.target.closest('.sheet').remove() }, '✕ Schließen'), ...content));
+        frame.append(el('div', { className: 'sheet' }, el('button', { onclick: e => e.target.closest('.sheet').remove() }, '✕ Schließen'), ...content));
     }
-    function toc() {
-        const entries = engine?.toc() || [];
+    async function toc() {
+        const entries = await engine?.toc() || [];
         sheet(el('h2', {}, 'Inhalt'), ...(entries.length ? entries.map(t => { const b = el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); t.go(); } }, t.label); b.style.paddingLeft = t.depth + 0.3 + 'rem'; return b; }) : [el('p', {}, 'Dieses Buch hat kein Inhaltsverzeichnis.')]));
     }
     function look() {
         const apply = () => { write('buecher_farbe', settings.theme); write('buecher_schrift', settings.size); root.className = settings.theme; engine?.style(settings); look(); };
         sheet(el('h2', {}, 'Darstellung'), el('p', {}, 'Farbe'),
             el('div', { className: 'set' }, Object.keys(colors).map(c => el('button', { 'aria-pressed': String(c === settings.theme), onclick: () => { settings.theme = c; apply(); } }, c[0].toUpperCase() + c.slice(1)))),
+            el('p', {}, 'Lesen durch'),
+            el('div', { className: 'set' }, [['Blättern', false], ['Scrollen', true]].map(([label, scroll]) => el('button', { 'aria-pressed': String(scroll === settings.scroll), onclick: () => {
+                if (scroll === settings.scroll) return;
+                settings.scroll = scroll; write('buecher_modus', scroll ? 'scrollen' : 'blaettern');
+                root.querySelector('.sheet')?.remove(); start();
+            } }, label))),
             el('p', {}, `Größe: ${settings.size} %`),
             el('div', { className: 'set' }, button('Kleiner', 'A−', () => { settings.size = Math.max(70, settings.size - 10); apply(); }), button('Größer', 'A+', () => { settings.size = Math.min(250, settings.size + 10); apply(); })));
     }
 
-    try {
-        const ready = warm?.id === book.id && Date.now() - warm.time < 600000 ? warm.open : prepare(book);
-        const info = await ready.catch(() => prepare(book));
-        if (closed) return;
-        if (info.Kind === 'unknown') throw new Error('format');
-        const context = { stage, settings, saved: saved?.Position, moved, keys, slider, isClosed: () => closed };
-        engine = info.Kind === 'epub' ? await epub(info, context) : await pages(info.Kind === 'pdf' ? await pdf(book) : comic(info), context);
-        if (closed) engine.destroy();
-    } catch (e) {
-        if (closed) return;
-        console.error(e);
-        stage.replaceChildren(el('p', { className: 'hint' }, e.message === 'format'
-            ? 'Dieses Format kann der Reader nicht anzeigen. Er liest EPUB, PDF und CBZ.' : 'Das Buch konnte nicht geöffnet werden.'));
+    // Baut den Reader auf. Beim Wechsel zwischen Blättern und Scrollen geht es an derselben Stelle weiter.
+    async function start() {
+        const mine = ++run, old = engine;
+        const stale = () => closed || mine !== run;
+        engine = null; slider.disabled = true;
+        try { old?.destroy(); } catch { /* egal */ }
+        stage.className = 'stage';
+        stage.replaceChildren(el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
+        try {
+            const ready = warm?.id === book.id && Date.now() - warm.time < 600000 ? warm.open : prepare(book);
+            const info = await ready.catch(() => prepare(book));
+            if (stale()) return;
+            if (info.Kind === 'unknown') throw new Error('format');
+            const context = { stage, settings, saved: position, moved: (w, v) => { if (!stale()) moved(w, v); }, keys, slider, isClosed: stale };
+            let made;
+            if (info.Kind === 'epub' || info.Kind === 'html') made = await epub(info, context);
+            else {
+                const source = info.Kind === 'pdf' ? await pdf(book) : comic(info);
+                if (stale()) return source.destroy();
+                made = await (settings.scroll ? strip : pages)(source, context);
+            }
+            if (stale()) made.destroy(); else engine = made;
+        } catch (e) {
+            if (stale()) return;
+            console.error(e);
+            stage.replaceChildren(el('p', { className: 'hint' }, e.message === 'format'
+                ? 'Dieses Format kann der Reader nicht anzeigen. Er liest EPUB, HTML, PDF und CBZ.' : 'Das Buch konnte nicht geöffnet werden.'));
+        }
     }
+    await start();
 }
 
 // Wischen und Tippen: linkes Drittel zurück, rechtes Drittel weiter.
@@ -138,17 +161,50 @@ async function epub(info, c) {
     const total = weights.reduce((x, y) => x + y, 0);
     const before = weights.map((_, i) => weights.slice(0, i).reduce((x, y) => x + y, 0));
 
+    const loadSection = async s => { await s.load(b.load.bind(b)); return s.document; };
+    // Die Textstelle suchen, die einem Anteil am Kapitel entspricht.
+    const spot = async goal => {
+        goal = Math.min(total - 1, goal);
+        let i = before.length - 1; while (i > 0 && before[i] > goal) i--;
+        return { index: i, part: (goal - before[i]) / weights[i] };
+    };
+    const toc = async show => {
+        const out = [];
+        const walk = (list, depth) => list.forEach(t => { out.push({ label: t.label.trim(), depth, go: () => show(t.href) }); walk(t.subitems || [], depth + 1); });
+        walk(b.navigation?.toc || [], 0);
+        if (out.length) return out;
+        // HTML hat kein eigenes Verzeichnis, daher die Überschriften nehmen.
+        for (const s of sections.slice(0, 40)) {
+            const doc = await loadSection(s);
+            for (const h of doc.querySelectorAll('h1,h2,h3')) {
+                const label = h.textContent.replace(/\s+/g, ' ').trim(), cfi = s.cfiFromElement(h);
+                if (label && out.length < 500) out.push({ label: label.slice(0, 120), depth: Number(h.localName[1]) - 1, go: () => show(cfi) });
+            }
+        }
+        return out;
+    };
+    const shared = { b, sections, weights, before, total, spot, toc, loadSection };
+    return c.settings.scroll ? flowing(shared, c) : paged(shared, c, broken);
+}
+
+// Regeln für beide Lesearten. Die Farben setzt der Reader, nicht das Buch.
+const rules = height => ({
+    'p, li, blockquote, div, span, td, th, table, tr, h1, h2, h3, h4, h5, h6, font, pre': { color: 'inherit !important', 'background-color': 'transparent !important' },
+    a: { color: 'inherit !important' }, p: { hyphens: 'auto', '-webkit-hyphens': 'auto' }, pre: { 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' },
+    'img, svg': { 'max-width': '100% !important', 'max-height': height + ' !important', 'object-fit': 'contain' }
+});
+const css = map => Object.entries(map).map(([k, v]) => `${k}{${Object.entries(v).map(p => p.join(':')).join(';')}}`).join('\n');
+const language = (doc, b) => { if (!doc.documentElement.lang && !doc.documentElement.getAttribute('xml:lang')) doc.documentElement.lang = b.packaging?.metadata?.language || 'de'; };
+
+async function paged(book, c, broken) {
+    const { b, sections, weights, before, total, spot, loadSection } = book;
     c.stage.replaceChildren();
     const r = b.renderTo(c.stage, { width: '100%', height: '100%', flow: 'paginated', spread: 'auto', minSpreadWidth: 900, allowScriptedContent: true });
-    const loadSection = async s => { await s.load(b.load.bind(b)); return s.document; };
     const engine = {
         next: () => r.next(), prev: () => r.prev(), canSwipe: () => true,
         async seek(v) {
-            const goal = Math.min(total - 1, v / 100 * total);
-            let i = before.length - 1; while (i > 0 && before[i] > goal) i--;
-            const part = (goal - before[i]) / weights[i], s = sections[i];
+            const { index, part } = await spot(v / 100 * total), s = sections[index];
             if (part < 0.01) return r.display(s.href);
-            // Die passende Textstelle im Kapitel suchen.
             const doc = await loadSection(s), walker = doc.createTreeWalker(doc.body || doc.documentElement, 4), texts = [];
             let length = 0; while (walker.nextNode()) { texts.push([walker.currentNode, length]); length += walker.currentNode.length; }
             const hit = texts.findLast(t => t[1] <= part * length && t[0].data.trim());
@@ -156,7 +212,7 @@ async function epub(info, c) {
             const range = doc.createRange(); range.setStart(hit[0], Math.min(hit[0].length, Math.floor(part * length - hit[1]))); range.collapse(true);
             return r.display(s.cfiFromRange(range));
         },
-        toc: () => { const out = []; const walk = (list, depth) => list.forEach(t => { out.push({ label: t.label.trim(), depth, go: () => r.display(t.href) }); walk(t.subitems || [], depth + 1); }); walk(b.navigation?.toc || [], 0); return out; },
+        toc: () => book.toc(target => r.display(target)),
         style: s => {
             const [bg, fg] = colors[s.theme];
             r.themes.override('background', bg, true); r.themes.override('color', fg, true); r.themes.fontSize(s.size + '%');
@@ -167,8 +223,8 @@ async function epub(info, c) {
         const doc = contents.document;
         gestures(doc, engine, () => doc.defaultView.frameElement.getBoundingClientRect().left);
         doc.addEventListener('keydown', c.keys);
-        if (!doc.documentElement.lang && !doc.documentElement.getAttribute('xml:lang')) doc.documentElement.lang = b.packaging?.metadata?.language || 'de';
-        contents.addStylesheetRules({ 'p, li, blockquote, div, span, h1, h2, h3, h4': { color: 'inherit !important', 'background-color': 'transparent !important' }, 'a': { color: 'inherit !important' }, p: { hyphens: 'auto', '-webkit-hyphens': 'auto' }, 'img, svg': { 'max-width': '100% !important', 'max-height': '95vh !important', 'object-fit': 'contain' } });
+        language(doc, b);
+        contents.addStylesheetRules(rules('95vh'));
     });
     engine.style(c.settings);
 
@@ -276,15 +332,217 @@ async function pages(source, c) {
         next: () => go(page + 1), prev: () => go(page - 1), canSwipe: () => c.stage.scrollWidth <= c.stage.clientWidth + 2,
         seek: v => go(Math.round(v / 100 * (source.count - 1)) + 1),
         toc: () => source.outline.map(o => ({ ...o, go: () => go(o.page) })),
-        style: s => { const z = base100(s.size); if (z !== zoom) { zoom = z; show(); } },
+        style: s => { const z = zoomOf(s.size); if (z !== zoom) { zoom = z; show(); } },
         destroy: () => { window.removeEventListener('resize', resize); source.destroy(); }
     };
-    // Die Schriftgröße startet bei 110 %, das entspricht hier der ganzen Seite.
-    function base100(size) { return size <= 110 ? 1 : 1 + (size - 110) / 70; }
-    zoom = base100(c.settings.size);
+    zoom = zoomOf(c.settings.size);
     window.addEventListener('resize', resize);
     gestures(c.stage, engine);
     c.slider.disabled = false;
     await show();
     return engine;
 }
+
+// EPUB und HTML zum Scrollen: Kapitel untereinander, geladen sind nur das aktuelle und seine Nachbarn.
+async function flowing(book, c) {
+    const { b, sections, weights, before, total, spot } = book;
+    const stage = c.stage, boxes = sections.map(() => el('div', { className: 'chapter' }));
+    const live = new Map(), heights = new Map();
+    let perByte = 0.35, ticking = false, timer, held = null, holdUntil = 0;
+    stage.replaceChildren(el('div', { className: 'flow' }, boxes)); stage.classList.add('scroll');
+
+    const look = () => {
+        const [bg, fg] = colors[c.settings.theme];
+        return css({ html: { height: 'auto !important', overflow: 'hidden !important' },
+            body: { height: 'auto !important', 'min-height': '0 !important', width: 'auto !important', margin: '0 !important', padding: '16px max(18px, calc(50vw - 380px)) !important', 'box-sizing': 'border-box !important', overflow: 'hidden !important', background: bg + ' !important', color: fg + ' !important', 'font-size': c.settings.size + '% !important', 'overflow-wrap': 'break-word' },
+            ...rules(Math.round(stage.clientHeight * 0.95) + 'px') });
+    };
+    const estimate = () => boxes.forEach((box, i) => { if (!live.has(i)) box.style.height = Math.max(200, heights.get(i) || weights[i] * perByte) + 'px'; });
+    // Ändert sich oberhalb der Leseposition eine Höhe, darf der Text nicht springen.
+    const setHeight = (i, height) => {
+        const box = boxes[i], old = box.offsetHeight, above = box.offsetTop + old <= stage.scrollTop + 1;
+        if (Math.abs(old - height) < 1) return;
+        box.style.height = height + 'px';
+        if (above) stage.scrollTop += height - old;
+    };
+    const load = i => {
+        if (i < 0 || i >= sections.length) return Promise.resolve();
+        if (live.has(i)) return live.get(i).ready;
+        const entry = { frame: null, observer: null, style: null }; live.set(i, entry);
+        entry.ready = (async () => {
+            const html = await sections[i].render(b.load.bind(b));
+            if (live.get(i) !== entry || c.isClosed()) return;
+            const frame = el('iframe', { title: `Abschnitt ${i + 1}`, scrolling: 'no' });
+            entry.frame = frame;
+            const loaded = new Promise(ok => { frame.onload = ok; });
+            frame.srcdoc = html; boxes[i].replaceChildren(frame);
+            // Auf den Text warten, aber nicht auf langsame Bilder.
+            await Promise.race([loaded, (async () => { while (!c.isClosed() && !(frame.contentDocument?.body?.childNodes.length && frame.contentDocument.readyState !== 'loading' && frame.contentDocument.URL === 'about:srcdoc')) await new Promise(ok => setTimeout(ok, 15)); })()]);
+            const doc = frame.contentDocument;
+            if (live.get(i) !== entry || !doc?.body) return;
+            language(doc, b);
+            entry.style = doc.createElement('style'); entry.style.textContent = look(); doc.head.append(entry.style);
+            doc.addEventListener('keydown', c.keys);
+            doc.addEventListener('click', e => {
+                const a = e.target.closest?.('a[href]'); if (!a) return;
+                e.preventDefault();
+                const url = new URL(a.getAttribute('href'), new URL(sections[i].url, location.href));
+                const to = sections.findIndex(s => new URL(s.url, location.href).pathname === url.pathname);
+                if (to >= 0) show(sections[to].href + url.hash);
+                else if (/^https?:$/.test(url.protocol) && url.origin !== location.origin) window.open(url.href, '_blank', 'noopener,noreferrer');
+            });
+            const measure = () => {
+                if (live.get(i) !== entry || !doc.body) return;
+                const height = Math.ceil(doc.body.getBoundingClientRect().height); if (height < 1) return;
+                heights.set(i, height); setHeight(i, height);
+                if (held && Date.now() < holdUntil) held();
+            };
+            measure();
+            entry.observer = new frame.contentWindow.ResizeObserver(measure); entry.observer.observe(doc.body);
+        })().catch(e => { live.delete(i); console.error(e); });
+        return entry.ready;
+    };
+    const drop = i => { const e = live.get(i); live.delete(i); e.observer?.disconnect(); boxes[i].style.height = boxes[i].offsetHeight + 'px'; boxes[i].replaceChildren(); };
+    const at = () => {
+        const line = stage.scrollTop + 8; let low = 0, high = boxes.length - 1;
+        while (low < high) { const m = (low + high + 1) >> 1; if (boxes[m].offsetTop <= line) low = m; else high = m - 1; }
+        return low;
+    };
+    // Das oberste sichtbare Textstück merken.
+    const place = i => {
+        const doc = live.get(i)?.frame?.contentDocument; if (!doc?.body) return null;
+        const line = stage.scrollTop - boxes[i].offsetTop + 8;
+        let hit = null;
+        for (const e of doc.body.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,img,div')) {
+            if (e.localName === 'div' && e.children.length) continue;
+            const q = e.getBoundingClientRect();
+            if (q.height && q.bottom > line) { hit = e; break; }
+        }
+        return sections[i].cfiFromElement(hit || doc.body);
+    };
+    const report = () => {
+        if (c.isClosed()) return;
+        const i = at(), box = boxes[i], end = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 4 && live.has(sections.length - 1);
+        const cfi = place(i); if (!cfi) return;
+        const part = Math.min(1, Math.max(0, (stage.scrollTop - box.offsetTop) / box.offsetHeight));
+        c.moved(cfi, end ? 100 : Math.min(98.9, (before[i] + weights[i] * part) / total * 100));
+    };
+    let settle;
+    const update = () => {
+        ticking = false; if (c.isClosed()) return;
+        const i = at();
+        for (const k of [...live.keys()]) if (Math.abs(k - i) > 2) drop(k);
+        load(i).then(() => { if (!c.isClosed()) { load(i + 1); if (stage.scrollTop - boxes[i].offsetTop < stage.clientHeight * 2) load(i - 1); clearTimeout(settle); settle = setTimeout(report, 150); } });
+        // Kurze Kapitel: laden, bis der Bildschirm gefüllt ist.
+        for (let k = i + 1; k < boxes.length && k <= i + 2 && boxes[k].offsetTop < stage.scrollTop + stage.clientHeight * 1.5; k++) load(k);
+    };
+    const scrolled = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    const release = () => { held = null; };
+
+    // Zu einer Stelle springen und sie festhalten, solange Bilder nachladen.
+    const jump = async (i, offset) => {
+        held = null; stage.scrollTop = boxes[i].offsetTop;
+        await load(i); if (c.isClosed()) return;
+        held = () => { stage.scrollTop = boxes[i].offsetTop + Math.max(0, offset()); }; holdUntil = Date.now() + 3000;
+        held(); update();
+    };
+    async function show(target) {
+        if (String(target).startsWith('epubcfi(')) {
+            const cfi = new window.ePub.CFI(target), i = sections.findIndex(s => s.index === cfi.spinePos);
+            if (i < 0) return jump(0, () => 0);
+            return jump(i, () => {
+                try {
+                    const range = cfi.toRange(live.get(i).frame.contentDocument), n = range.startContainer;
+                    let q = range.getBoundingClientRect();
+                    if (!q.height) q = (n.nodeType === 1 ? n.childNodes[range.startOffset]?.getBoundingClientRect?.() || n.getBoundingClientRect() : n.parentElement.getBoundingClientRect());
+                    return q.top - 6;
+                } catch { return 0; }
+            });
+        }
+        const s = b.spine.get(String(target).split('#')[0]) || b.spine.get(target), i = Math.max(0, sections.indexOf(s)), id = String(target).split('#')[1];
+        return jump(i, () => { const doc = live.get(i)?.frame?.contentDocument, e = id && (doc?.getElementById(decodeURIComponent(id)) || doc?.getElementsByName(decodeURIComponent(id))[0]); return e ? e.getBoundingClientRect().top - 6 : 0; });
+    }
+    const step = way => { release(); stage.scrollBy({ top: way * stage.clientHeight * 0.88, behavior: 'smooth' }); };
+    const restyle = () => { const i = at(), cfi = place(i); for (const e of live.values()) if (e.style) e.style.textContent = look(); heights.clear(); for (const k of live.keys()) { const d = live.get(k).frame?.contentDocument; if (d?.body) heights.set(k, d.body.getBoundingClientRect().height); } estimate(); if (cfi) show(cfi); };
+    const resize = () => { clearTimeout(timer); timer = setTimeout(() => { if (!c.isClosed()) restyle(); }, 200); };
+
+    estimate();
+    for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) stage.addEventListener(n, release, { passive: true });
+    stage.addEventListener('scroll', scrolled, { passive: true }); window.addEventListener('resize', resize);
+    await show(c.saved || sections[0].href);
+    // Mit dem ersten gemessenen Kapitel lassen sich die übrigen Höhen schätzen.
+    const first = at(); if (heights.has(first)) { perByte = Math.min(3, Math.max(0.05, heights.get(first) / weights[first])); const cfi = held; estimate(); cfi?.(); }
+    c.slider.disabled = false;
+    return {
+        next: () => step(1), prev: () => step(-1), canSwipe: () => false,
+        async seek(v) { const { index, part } = await spot(v / 100 * total); return v >= 100 ? jump(index, () => boxes[index].offsetHeight) : jump(index, () => part < 0.01 ? 0 : part * boxes[index].offsetHeight); },
+        toc: () => book.toc(show), style: restyle,
+        destroy: () => { clearTimeout(timer); clearTimeout(settle); stage.removeEventListener('scroll', scrolled); for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) stage.removeEventListener(n, release); window.removeEventListener('resize', resize); for (const e of live.values()) e.observer?.disconnect(); live.clear(); b.destroy(); }
+    };
+}
+
+// PDF und Comics zum Scrollen: alle Seiten untereinander, gezeichnet werden nur die in der Nähe.
+async function strip(source, c) {
+    let zoom = zoomOf(c.settings.size), current = Math.min(source.count, Math.max(1, parseInt(c.saved, 10) || 1)), ratio = 1.41, timer, ticking = false;
+    const width = () => Math.min(c.stage.clientWidth, 900) * zoom;
+    const boxes = Array.from({ length: source.count }, (_, i) => el('div', { className: 'leaf', 'data-page': String(i + 1) }));
+    const ratios = new Map(), drawn = new Map();
+    c.stage.replaceChildren(el('div', { className: 'strip' }, boxes)); c.stage.classList.add('scroll');
+    const shape = () => boxes.forEach((b, i) => { b.style.width = width() + 'px'; b.style.height = width() * (ratios.get(i + 1) || ratio) + 'px'; });
+
+    const draw = async number => {
+        if (drawn.has(number)) return;
+        const mark = {}; drawn.set(number, mark);
+        try {
+            const node = await source.draw(number, { width: width(), height: Infinity }, 1);
+            if (drawn.get(number) !== mark || c.isClosed()) return;
+            const box = boxes[number - 1], before = box.offsetHeight, above = box.offsetTop < c.stage.scrollTop;
+            box.replaceChildren(node);
+            const own = node.offsetHeight / node.offsetWidth;
+            if (own > 0 && Math.abs(own - (ratios.get(number) || ratio)) > 0.001) {
+                ratios.set(number, own);
+                box.style.height = width() * own + 'px';
+                // Ändert sich oberhalb die Höhe, darf der Text nicht springen.
+                if (above) c.stage.scrollTop += box.offsetHeight - before;
+            }
+        } catch { drawn.delete(number); }
+    };
+    const update = () => {
+        ticking = false;
+        if (c.isClosed()) return;
+        const top = c.stage.scrollTop, height = c.stage.clientHeight, middle = top + height / 2;
+        // Die Seite in der Bildschirmmitte suchen.
+        let low = 0, high = boxes.length - 1;
+        while (low < high) { const m = (low + high + 1) >> 1; if (boxes[m].offsetTop <= middle) low = m; else high = m - 1; }
+        const end = top + height >= c.stage.scrollHeight - 4;
+        current = end ? source.count : low + 1;
+        for (const number of [...drawn.keys()]) if (Math.abs(number - current) > 5) { drawn.delete(number); boxes[number - 1].replaceChildren(); }
+        for (const number of [current, current + 1, current - 1, current + 2]) if (number >= 1 && number <= source.count) draw(number);
+        c.moved(String(current), end ? 100 : Math.min(98.9, source.count === 1 ? 0 : (current - 1) / (source.count - 1) * 100));
+    };
+    const scrolled = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    const go = number => { c.stage.scrollTop = boxes[Math.min(source.count, Math.max(1, number)) - 1].offsetTop; update(); };
+    const redo = () => {
+        const box = boxes[current - 1], part = (c.stage.scrollTop - box.offsetTop) / box.offsetHeight;
+        drawn.clear(); boxes.forEach(b => b.replaceChildren()); shape();
+        c.stage.scrollTop = box.offsetTop + part * box.offsetHeight; update();
+    };
+    const resize = () => { clearTimeout(timer); timer = setTimeout(redo, 200); };
+    const step = way => c.stage.scrollBy({ top: way * c.stage.clientHeight * 0.88, behavior: 'smooth' });
+
+    // Die erste Seite gibt das Format für die Platzhalter vor.
+    shape(); await draw(current); if (c.isClosed()) return { destroy: () => source.destroy() };
+    ratio = ratios.get(current) || ratio; shape(); go(current);
+    c.stage.addEventListener('scroll', scrolled, { passive: true }); window.addEventListener('resize', resize);
+    c.slider.disabled = false;
+    return {
+        next: () => step(1), prev: () => step(-1), canSwipe: () => false,
+        seek: v => go(Math.round(v / 100 * (source.count - 1)) + 1),
+        toc: () => source.outline.map(o => ({ ...o, go: () => go(o.page) })),
+        style: s => { const z = zoomOf(s.size); if (z !== zoom) { zoom = z; redo(); } },
+        destroy: () => { clearTimeout(timer); c.stage.removeEventListener('scroll', scrolled); window.removeEventListener('resize', resize); source.destroy(); }
+    };
+}
+
+// Bis 110 % füllt eine Seite das Fenster, darüber wird vergrößert.
+function zoomOf(size) { return size <= 110 ? 1 : 1 + (size - 110) / 70; }

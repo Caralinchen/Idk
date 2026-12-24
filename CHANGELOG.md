@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.5.0.0
+- HTML-Bücher: einzelne Dateien oder Ordner mit index.html und Kapiteln
+- Im Reader zwischen Blättern und Scrollen wechseln, für EPUB, PDF und CBZ
+
 ## 1.4.0.0
 - Bücher öffnen viel schneller: Es wird nur geladen, was gerade gelesen wird
 - Nächstes Kapitel und nächste Seiten werden im Hintergrund vorgeladen

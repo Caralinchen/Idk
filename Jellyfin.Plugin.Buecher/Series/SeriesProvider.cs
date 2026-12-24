@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.Buecher.Series;
 /// <summary>Trägt nach allen anderen Quellen Reihe, Band und Sortiertitel ein.</summary>
 public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
 {
-    private static readonly string[] _extensions = [".azw", ".azw3", ".cb7", ".cbr", ".cbt", ".cbz", ".epub", ".mobi", ".pdf"];
+    private static readonly string[] _extensions = [".azw", ".azw3", ".cb7", ".cbr", ".cbt", ".cbz", ".epub", ".mobi", ".pdf", ".html", ".htm"];
 
     private readonly ILibraryManager _libraryManager;
 

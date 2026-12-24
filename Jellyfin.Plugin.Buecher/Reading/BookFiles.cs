@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using Jellyfin.Plugin.Buecher.Html;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 
@@ -50,7 +51,7 @@ public sealed class BookFiles
         }
 
         var (kind, files) = Inspect(path);
-        return new OpenBook(kind, kind is "epub" or "comic" ? TicketFor(userId, itemId, path) : string.Empty, files);
+        return new OpenBook(kind, kind is "epub" or "html" or "comic" ? TicketFor(userId, itemId, path) : string.Empty, files);
     }
 
     /// <summary>Liefert eine Datei aus dem Buch, das zum Ticket gehört.</summary>
@@ -62,6 +63,12 @@ public sealed class BookFiles
         }
 
         t.Expires = DateTime.UtcNow + _lifetime;
+        if (HtmlBook.IsHtml(t.Path))
+        {
+            // Die Texte sind hier immer schon in UTF-8 umgewandelt.
+            return HtmlBook.Read(t.Path, name) is { } data ? (data, HtmlBook.IsHtml(name) ? "text/html; charset=utf-8" : type) : null;
+        }
+
         using var zip = ZipFile.OpenRead(t.Path);
         var entry = zip.GetEntry(name) ?? zip.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase));
         if (entry is null || entry.Length > 200_000_000)
@@ -78,6 +85,11 @@ public sealed class BookFiles
     /// <summary>Erkennt das Format am Inhalt, nicht am Dateinamen.</summary>
     public static (string Kind, IReadOnlyList<BookEntry> Files) Inspect(string path)
     {
+        if (HtmlBook.IsHtml(path))
+        {
+            return ("html", HtmlBook.Chapters(path));
+        }
+
         var head = new byte[1024];
         int length;
         using (var stream = File.OpenRead(path))

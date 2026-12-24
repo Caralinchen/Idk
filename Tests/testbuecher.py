@@ -16,3 +16,9 @@ epub("Testautor/Testreihe/Band 3 - Ein erfundenes Testbuch/buch.epub", "Ein erfu
 epub("English/potter.epub", "Harry Potter and the Philosopher's Stone", "J. K. Rowling", '<dc:identifier id="u">9780747532699</dc:identifier>', "en")
 epub("English/equal.epub", "Equal Rites", "Terry Pratchett", language="en")
 epub("English/1984.epub", "Nineteen Eighty-Four", "George Orwell", language="en")
+
+folder = pathlib.Path(sys.argv[1]) / "HTML"
+(folder / "Moorbuch").mkdir(parents=True, exist_ok=True)
+(folder / "einzeln.html").write_bytes('<html lang="de"><head><title>Erfundenes Moor</title><meta name="author" content="Testautor"><meta charset="windows-1252"></head><body>Gr\u00fc\u00dfe</body></html>'.encode("cp1252"))
+(folder / "Moorbuch/index.html").write_text('<a href="k1.html">Kapitel</a>', "utf-8")
+(folder / "Moorbuch/k1.html").write_text("<p>Kapiteltext</p>", "utf-8")

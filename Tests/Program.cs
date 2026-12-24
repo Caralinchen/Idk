@@ -1,5 +1,5 @@
 using System.IO.Compression; using System.Net; using System.Text; using System.Xml.Linq;
-using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.OpenLibrary; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
+using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.OpenLibrary; using Jellyfin.Plugin.Buecher.Html; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
 using MediaBrowser.Controller.Entities; using MediaBrowser.Controller.Providers; using MediaBrowser.Model.Entities;
 int ok=0, bad=0;
 void Eq(string what, object? got, object? want){ if(Equals(got,want)) ok++; else {bad++; Console.WriteLine($"FEHLER {what}: '{got}' statt '{want}'");} }
@@ -78,6 +78,15 @@ Directory.CreateDirectory(Path.Combine(root,"conf/DeutscheBuecher/Lesestand")); 
 File.WriteAllText(Path.Combine(root,$"conf/DeutscheBuecher/Lesestand/{uid:N}.json"),"{\"abc\":{\"Position\":\"7\",\"Percent\":50}}");
 var paths=System.Reflection.DispatchProxy.Create<MediaBrowser.Common.Configuration.IApplicationPaths,FakePaths>(); ((FakePaths)(object)paths).Folder=Path.Combine(root,"conf");
 var store=new Jellyfin.Plugin.Buecher.Reading.ProgressStore(paths); Eq("lesestand umgezogen",store.Get(uid)["abc"].Position,"7"); store.Set(uid,iid,"9",60); Eq("lesestand neu",store.Get(uid).Count,2);
+// HTML-Bücher
+string W2(string rel,string text,int cp=65001){var p=Path.Combine(root,"h",rel);Directory.CreateDirectory(Path.GetDirectoryName(p)!);Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);File.WriteAllBytes(p,Encoding.GetEncoding(cp).GetBytes(text));return p;}
+var h1=W2("alt.html","<html lang=\"de\"><head><title>Über  Bäume &amp; Moor</title><meta name=\"author\" content=\"Lindqvist, Mara\"><meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1252\"></head><body>Grüße „dir“</body></html>",1252);
+e=EpubInfo.TryRead(h1)!; Eq("html kopf",$"{e.Title}|{e.Authors[0]}|{e.Language}","Über Bäume & Moor|Mara Lindqvist|de"); Eq("html umlaute",Encoding.UTF8.GetString(HtmlBook.Read(h1,"alt.html")!).Contains("Grüße „dir“"),true);
+Eq("ohne angabe",HtmlBook.Decode(Encoding.Latin1.GetBytes("<p>Käse</p> und noch viel mehr")),"<p>Käse</p> und noch viel mehr");
+var ix=W2("Buch/index.html","<a href=\"k2.html#a\">2</a><a href='teil%201/k1.html'>1</a><a href=\"../alt.html\">x</a><a href=\"https://x.y/z.html\">y</a>"); W2("Buch/k2.html","zwei"); W2("Buch/teil 1/k1.html","eins"); W2("Buch/geheim.html","nein"); W2("Buch/bild.png","p"); W2("Seite_files/f.html","f");
+Eq("kapitel",string.Join(",",HtmlBook.Chapters(ix).Select(k=>k.Name)),"index.html,k2.html,teil 1/k1.html"); Eq("bild",HtmlBook.Read(ix,"bild.png")?.Length,1); Eq("fremd",HtmlBook.Read(ix,"geheim.html"),null); Eq("ausbruch",HtmlBook.Read(ix,"../alt.html"),null); Eq("absolut",HtmlBook.Read(ix,"/etc/hostname"),null);
+Eq("ist buch",string.Join(",",new[]{"alt.html","Buch/index.html","Buch/k2.html","Buch/teil 1/k1.html","Seite_files/f.html"}.Select(x=>HtmlBookResolver.IsBook(Path.Combine(root,"h",x)))),"True,True,False,False,False");
+XDocument.Parse(Encoding.UTF8.GetString(HtmlBook.Read(ix,"buecherregal-inhalt.opf")!));
 var asm=typeof(Plugin).Assembly; Eq("configseite",asm.GetManifestResourceNames().Contains("Jellyfin.Plugin.Buecher.Configuration.configPage.html"),true);
 foreach(var t in asm.GetTypes()) _=t.GetInterfaces();
 Console.WriteLine($"{ok} ok, {bad} Fehler"); Console.WriteLine(string.Join("\n",asm.GetReferencedAssemblies().Where(a=>a.Name!.StartsWith("Media")||a.Name.StartsWith("Jelly")))); Directory.Delete(root,true);
