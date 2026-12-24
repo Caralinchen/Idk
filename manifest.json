@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.6.1.0",
+        "changelog": "- Fanfiction von Archive of Our Own: Titel, Autor und Zusammenfassung kommen aus der HTML-Datei\n- Ordner wie \"Weitere Versionen\" gelten nicht als Reihe, es zählt der Ordner darüber",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.6.1.0/buecherregal_1.6.1.0.zip",
+        "checksum": "f4e323719d0852adc5b8dee53241cc1e",
+        "timestamp": "2026-12-24T13:33:59Z"
+      },
+      {
         "version": "1.6.0.0",
         "changelog": "- Behoben: Bei großen Bibliotheken wurden alle Cover auf einmal geladen, dadurch öffneten sich Bücher nicht\n- CBR und CB7 lesen\n- Übersicht fasst Reihen zu einer Kachel zusammen, abschaltbar\n- Wartet kurz, wenn ein Katalog um eine Pause bittet\n- Heftnummern wie \"Batman 046\" werden als Band erkannt",
         "targetAbi": "12.4.0.0",
