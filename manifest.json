@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.7.0.0",
+        "changelog": "- \"Lesen\" in der Jellyfin-Oberfläche öffnet jetzt diesen Reader, auch für HTML und CBR. Abschaltbar in den Plugin-Einstellungen",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.7.0.0/buecherregal_1.7.0.0.zip",
+        "checksum": "96a4ab400cc54223fd6dfa4dc8cf080c",
+        "timestamp": "2026-12-24T19:03:16Z"
+      },
+      {
         "version": "1.6.1.0",
         "changelog": "- Fanfiction von Archive of Our Own: Titel, Autor und Zusammenfassung kommen aus der HTML-Datei\n- Ordner wie \"Weitere Versionen\" gelten nicht als Reihe, es zählt der Ordner darüber",
         "targetAbi": "12.4.0.0",
