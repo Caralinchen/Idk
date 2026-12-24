@@ -52,6 +52,8 @@ with sync_playwright() as p:
             if text is None:
                 # Weiterlesen an derselben Stelle, danach von vorn.
                 for button, expected in ((".btnPlay", "50 %"), (".btnReplay", "0 %")):
+                    page.reload()
+                    page.locator("#itemDetailPage:not(.hide) .itemName", has_text=name).first.wait_for(timeout=30000)
                     page.wait_for_timeout(1500)
                     page.locator(f"#itemDetailPage:not(.hide) .mainDetailButtons {button}:visible").first.click(timeout=10000)
                     reader.locator(".stage img, .stage canvas").first.wait_for(timeout=20000)
