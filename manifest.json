@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.5.0.0",
+        "changelog": "- HTML-Bücher: einzelne Dateien oder Ordner mit index.html und Kapiteln\n- Im Reader zwischen Blättern und Scrollen wechseln, für EPUB, PDF und CBZ",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.5.0.0/buecherregal_1.5.0.0.zip",
+        "checksum": "a8dfb0124d63468f9904d5d971c18263",
+        "timestamp": "2026-12-24T00:27:54Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "- Bücher öffnen viel schneller: Es wird nur geladen, was gerade gelesen wird\n- Nächstes Kapitel und nächste Seiten werden im Hintergrund vorgeladen\n- Der Regler für die Stelle im Buch funktioniert sofort",
         "targetAbi": "12.4.0.0",
