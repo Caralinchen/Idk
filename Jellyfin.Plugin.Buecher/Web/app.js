@@ -1,16 +1,17 @@
-import { openReader, prepare } from './reader.js?v=1.5.0';
+import { openReader, prepare } from './reader.js?v=1.6.0';
 
 export const base = location.pathname.replace(/\/Buecher\/?$/i, '') + '/';
 const app = document.getElementById('app');
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
-const state = { token: null, user: null, books: [], progress: {}, query: '', sort: read('buecher_sort') || 'titel' };
+const state = { token: null, user: null, books: [], progress: {}, query: '', sort: read('buecher_sort') || 'titel', grouped: read('buecher_gruppiert') !== 'nein' };
 
 export function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
 export function write(key, value) { try { localStorage.setItem(key, value); } catch { /* privater Modus */ } }
 
 export function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
+    // src zuletzt setzen: Sonst lädt der Browser Bilder sofort, bevor er loading="lazy" kennt.
+    for (const [k, v] of Object.entries(props).sort((a, b) => (a[0] === 'src') - (b[0] === 'src'))) {
         if (v === undefined || v === null || v === false) continue;
         if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
         else if (k in node && k !== 'list') node[k] = v;
@@ -26,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.5.0"` + (state.token ? `, Token="${state.token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecher", Device="Browser", DeviceId="${deviceId()}", Version="1.6.0"` + (state.token ? `, Token="${state.token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -120,7 +121,25 @@ function group(key) {
     return map;
 }
 
-function render() {
+// Ganze Reihen als eine Kachel, damit einzelne Bücher zwischen vielen Heften nicht untergehen.
+function collapse(books) {
+    const map = new Map(), out = [];
+    for (const b of books) { if (b.series) map.set(b.series, [...(map.get(b.series) || []), b]); else out.push(b); }
+    for (const [name, list] of map) {
+        if (list.length < 2) { out.push(...list); continue; }
+        list.sort(byVolume);
+        out.push({ ...list[0], group: name, count: list.length, title: name, sort: name, authors: [], played: list.every(b => b.played), added: list.reduce((x, b) => b.added > x ? b.added : x, '') });
+    }
+    return out;
+}
+
+// Beim Zurückkehren aus einem Buch bleibt die Seite an derselben Stelle.
+function refresh() {
+    const y = scrollY, shown = main.querySelector('.grid')?.childElementCount || 0;
+    render(shown); scrollTo(0, y);
+}
+
+function render(shown) {
     const { view, name } = route();
     nav.replaceChildren(...views.map(([v, label]) => el('a', { href: '#/' + v, 'aria-current': v === view && 'page' }, label)));
     const words = state.query.toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
@@ -141,10 +160,11 @@ function render() {
     const select = el('select', { 'aria-label': 'Sortieren nach', onchange: e => { state.sort = e.target.value; write('buecher_sort', state.sort); render(); } },
         Object.entries(sorts).map(([v, [label]]) => el('option', { value: v, selected: v === state.sort }, label)));
     const order = (sorts[state.sort] || sorts.titel)[1];
+    const toggle = el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: state.grouped, onchange: e => { state.grouped = e.target.checked; write('buecher_gruppiert', state.grouped ? 'ja' : 'nein'); render(); } }), 'Reihen zusammenfassen');
     main.replaceChildren(...[
         reading.length && el('section', {}, el('div', { className: 'head' }, el('h2', {}, 'Weiterlesen')), el('div', { className: 'row' }, reading.map(b => card(b)))),
-        el('section', {}, el('div', { className: 'head' }, el('h2', {}, `Alle Bücher (${state.books.length})`), select),
-            state.books.length ? grid([...state.books].sort(order)) : el('p', { className: 'hint' }, 'Jellyfin hat noch keine Bücher gefunden. Lege eine Bibliothek vom Typ „Bücher“ an.'))
+        el('section', {}, el('div', { className: 'head' }, el('h2', {}, `Alle Bücher (${state.books.length})`), el('div', { className: 'tools' }, toggle, select)),
+            state.books.length ? grid((state.grouped ? collapse(state.books) : [...state.books]).sort(order), false, shown) : el('p', { className: 'hint' }, 'Jellyfin hat noch keine Bücher gefunden. Lege eine Bibliothek vom Typ „Bücher“ an.'))
     ].filter(Boolean));
 }
 
@@ -152,19 +172,30 @@ function section(title, books, empty, volumes) {
     main.replaceChildren(el('div', { className: 'head' }, el('h2', {}, title)), books.length ? grid(books, volumes) : el('p', { className: 'hint' }, empty));
 }
 
-const grid = (books, volumes) => el('div', { className: 'grid' }, books.map(b => card(b, volumes)));
+// Nur so viele Kacheln bauen, wie gebraucht werden. Der Rest folgt beim Scrollen.
+let watcher = null;
+function grid(books, volumes, shown = 0) {
+    const box = el('div', { className: 'grid' }), end = el('div', { className: 'more', 'aria-hidden': 'true' });
+    let done = 0;
+    const add = count => { box.append(...books.slice(done, done + count).map(b => card(b, volumes))); done += count; if (done >= books.length) { watcher.disconnect(); end.remove(); } };
+    watcher?.disconnect();
+    watcher = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { add(60); if (done < books.length) { watcher.unobserve(end); watcher.observe(end); } } }, { rootMargin: '1200px' });
+    add(Math.max(60, shown)); if (done < books.length) watcher.observe(end);
+    return el('div', {}, box, done < books.length && end);
+}
 
 function cover(b) {
     let hue = 0; for (const c of b.title) hue = (hue * 31 + c.charCodeAt(0)) % 360;
-    const p = state.progress[b.id];
+    const p = b.group ? null : state.progress[b.id];
     const fake = el('span', { className: 'fake serif' }, el('span', {}, b.title), el('small', {}, b.authors[0] || ''));
     fake.style.background = `hsl(${hue} 32% 32%)`;
     return el('span', { className: 'cover' }, fake,
-        b.cover && el('img', { src: `${base}Items/${b.id}/Images/Primary?maxHeight=480&tag=${b.cover}`, alt: '', loading: 'lazy', onerror: e => e.target.remove() }),
+        b.cover && el('img', { src: `${base}Items/${b.id}/Images/Primary?maxHeight=400&quality=80&tag=${b.cover}`, alt: '', loading: 'lazy', onerror: e => e.target.remove() }),
         b.played ? el('span', { className: 'done' }, 'Gelesen') : p && p.Percent > 0 && el('progress', { max: 100, value: p.Percent, 'aria-label': `${Math.round(p.Percent)} Prozent gelesen` }));
 }
 
 function card(b, volumes) {
+    if (b.group) return el('button', { className: 'book stack', onclick: () => { location.hash = '#/reihen/' + encodeURIComponent(b.group); } }, cover({ ...b, id: b.id }), el('span', { className: 't' }, b.group), el('span', { className: 's' }, `${b.count} Bände`));
     const sub = volumes && b.volume !== null ? `Band ${b.volume}` : b.authors.join(', ');
     return el('button', { className: 'book', onclick: () => detail(b) }, cover(b), el('span', { className: 't' }, b.title), el('span', { className: 's' }, sub));
 }
@@ -199,7 +230,7 @@ async function setPlayed(b, played) {
     await api(`UserPlayedItems/${b.id}?userId=${state.user.Id}`, { method: played ? 'POST' : 'DELETE' });
     b.played = played;
     if (state.progress[b.id]) { await api('Buecher/Lesestand/' + b.id, { method: 'DELETE' }); delete state.progress[b.id]; }
-    render();
+    refresh();
 }
 
 function readBook(b) {
@@ -209,7 +240,7 @@ function readBook(b) {
     };
     openReader(b, state.progress[b.id], save, async finished => {
         if (finished && !b.played) { try { await setPlayed(b, true); } catch { /* bleibt ungelesen */ } }
-        render();
+        refresh();
     });
 }
 

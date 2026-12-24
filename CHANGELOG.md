@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.6.0.0
+- Behoben: Bei großen Bibliotheken wurden alle Cover auf einmal geladen, dadurch öffneten sich Bücher nicht
+- CBR und CB7 lesen
+- Übersicht fasst Reihen zu einer Kachel zusammen, abschaltbar
+- Heftnummern wie "Batman 046" werden als Band erkannt
+
 ## 1.5.0.0
 - HTML-Bücher: einzelne Dateien oder Ordner mit index.html und Kapiteln
 - Im Reader zwischen Blättern und Scrollen wechseln, für EPUB, PDF und CBZ

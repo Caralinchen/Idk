@@ -17,13 +17,22 @@ jobs:
           dotnet-version: 10.0.x
       - name: Plugin bauen
         run: dotnet build Jellyfin.Plugin.Buecher -c Release
+      - name: Testcomics
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q rar
+          mkdir -p dist/rar/Heft && cd dist/rar
+          for i in 1 2 3; do head -c 60000 /dev/urandom > "Heft/Seite $i.jpg"; done
+          echo x > info.txt
+          rar a -r -ep1 -inul normal.cbr Heft info.txt
+          rar a -s -r -ep1 -inul solid.cbr Heft info.txt
       - name: Tests
-        run: dotnet run --project Tests -c Release
+        run: RARDIR="$PWD/dist/rar" dotnet run --project Tests -c Release
       - name: Test in echtem Jellyfin
         run: |
           mkdir -p dist/config/plugins/Buecherregal dist/buecher
           cp Jellyfin.Plugin.Buecher/bin/Release/net10.0/Jellyfin.Plugin.Buecher.dll dist/config/plugins/Buecherregal/
           python3 Tests/testbuecher.py dist/buecher
+          mkdir -p "dist/buecher/Comic/Heftreihe" && cp dist/rar/normal.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 001.cbr" && cp dist/rar/solid.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 002.cbr"
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py
       - name: Serverlog

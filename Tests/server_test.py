@@ -1,5 +1,5 @@
 """Prüft das Plugin in einem frisch gestarteten Jellyfin (http://localhost:8096, Bücher unter /buecher)."""
-import json, sys, time, urllib.error, urllib.request
+import json, sys, time, urllib.error, urllib.parse, urllib.request
 
 URL, token = "http://localhost:8096/", None
 
@@ -50,12 +50,20 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 7 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 9 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
 finally:
     print(json.dumps([{k: i.get(k) for k in ("Name", "SeriesName", "IndexNumber", "SortName", "ProviderIds", "Genres", "ProductionYear")} | {"Cover": "Primary" in i.get("ImageTags", {}), "Klappentext": len(i.get("Overview") or ""), "Autoren": [p["Name"] for p in i.get("People", [])]} for i in call(query)["Items"]], ensure_ascii=False, indent=1))
+comics = [b for b in books if b.get("SeriesName") == "Heftreihe"]
+assert sorted(b.get("IndexNumber") for b in comics) == [1, 2]
+for comic in comics:
+    opened = call(f"Buecher/Oeffnen/{comic['Id']}")
+    assert opened["Kind"] == "comic" and len(opened["Files"]) == 3, opened["Kind"]
+    for page in opened["Files"]:
+        assert call(f"Buecher/Inhalt/{opened['Ticket']}/{urllib.parse.quote(page['Name'])}") == open(f"dist/rar/{page['Name']}", "rb").read()
+print("CBR gelesen")
 html = {b["Name"]: b for b in books}
 assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
 opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")

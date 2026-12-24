@@ -1,5 +1,5 @@
 using System.IO.Compression; using System.Net; using System.Text; using System.Xml.Linq;
-using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.OpenLibrary; using Jellyfin.Plugin.Buecher.Html; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
+using Jellyfin.Plugin.Buecher; using Jellyfin.Plugin.Buecher.Dnb; using Jellyfin.Plugin.Buecher.Epub; using Jellyfin.Plugin.Buecher.OpenLibrary; using Jellyfin.Plugin.Buecher.Html; using Jellyfin.Plugin.Buecher.Reading; using Jellyfin.Plugin.Buecher.Series; using Jellyfin.Plugin.Buecher.Configuration;
 using MediaBrowser.Controller.Entities; using MediaBrowser.Controller.Providers; using MediaBrowser.Model.Entities;
 int ok=0, bad=0;
 void Eq(string what, object? got, object? want){ if(Equals(got,want)) ok++; else {bad++; Console.WriteLine($"FEHLER {what}: '{got}' statt '{want}'");} }
@@ -78,6 +78,9 @@ Directory.CreateDirectory(Path.Combine(root,"conf/DeutscheBuecher/Lesestand")); 
 File.WriteAllText(Path.Combine(root,$"conf/DeutscheBuecher/Lesestand/{uid:N}.json"),"{\"abc\":{\"Position\":\"7\",\"Percent\":50}}");
 var paths=System.Reflection.DispatchProxy.Create<MediaBrowser.Common.Configuration.IApplicationPaths,FakePaths>(); ((FakePaths)(object)paths).Folder=Path.Combine(root,"conf");
 var store=new Jellyfin.Plugin.Buecher.Reading.ProgressStore(paths); Eq("lesestand umgezogen",store.Get(uid)["abc"].Position,"7"); store.Set(uid,iid,"9",60); Eq("lesestand neu",store.Get(uid).Count,2);
+S("Comic/Batman/Batman 046.cbr",false,"Batman|46|"); S("Comic/Superman 1968/Superman 1968-17.cbr",false,"Superman 1968|17|"); S("Comic/Futurama/Futurama 047 (2012).cbr",false,"Futurama|47|"); S("Comic/Asterix und Obelix/Asterix 451.cbr",false,null);
+// CBR
+if(Environment.GetEnvironmentVariable("RARDIR") is { Length:>0 } rd){ var rb=new RarBook(Path.Combine(root,"rar")); foreach(var n in new[]{"normal.cbr","solid.cbr"}){ var p=Path.Combine(rd,n); var (kind,fs)=BookFiles.Inspect(p); Eq(n,$"{kind}{fs.Count}","comic3"); foreach(var x in fs) Eq(n+x.Name,rb.Read(p,n,x.Name)?.SequenceEqual(File.ReadAllBytes(Path.Combine(rd,x.Name))),true); Eq(n+" fehlt",rb.Read(p,n,"nix.jpg"),null);} Eq("solid zwischenspeicher",Directory.GetFiles(Path.Combine(root,"rar","solid.cbr")).Length,4); rb.Forget("solid.cbr"); Eq("aufgeraeumt",Directory.Exists(Path.Combine(root,"rar","solid.cbr")),false); File.WriteAllText(Path.Combine(root,"kaputt.cbr"),"Rar!kaputt"); Eq("kaputt",BookFiles.Inspect(Path.Combine(root,"kaputt.cbr")).Kind,"unknown"); } else Console.WriteLine("RAR-Tests ausgelassen");
 // HTML-Bücher
 string W2(string rel,string text,int cp=65001){var p=Path.Combine(root,"h",rel);Directory.CreateDirectory(Path.GetDirectoryName(p)!);Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);File.WriteAllBytes(p,Encoding.GetEncoding(cp).GetBytes(text));return p;}
 var h1=W2("alt.html","<html lang=\"de\"><head><title>Über  Bäume &amp; Moor</title><meta name=\"author\" content=\"Lindqvist, Mara\"><meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1252\"></head><body>Grüße „dir“</body></html>",1252);

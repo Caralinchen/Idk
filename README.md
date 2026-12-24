@@ -13,7 +13,7 @@ Die Bücher auf den Bildern sind erfunden.
 
 ## Funktionen
 
-- **Reader** für EPUB, HTML, PDF und CBZ mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
+- **Reader** für EPUB, HTML, PDF, CBZ und CBR mit Inhaltsverzeichnis, einstellbarer Größe und den Farben Hell, Sepia und Dunkel
 - **Blättern oder Scrollen**, umschaltbar im Reader unter "Aa"
 - **Schnelles Öffnen**, weil nur das Kapitel oder die Seite geladen wird, die du liest
 - **Weiterlesen** auf jedem Gerät, der Lesestand liegt je Benutzer auf deinem Server
@@ -76,7 +76,7 @@ Bücher und Lesestand bleiben auf deinem Server. Für die Metadaten schickt das 
 
 ## Grenzen
 
-- MOBI, AZW, CBR und Bücher mit Kopierschutz öffnet der Reader nicht.
+- MOBI, AZW und Bücher mit Kopierschutz öffnet der Reader nicht.
 - Zum Lesen muss der Server erreichbar sein.
 - Für deutsche Bücher lädt das Plugin keine Cover. Sie kommen aus dem EPUB oder von anderen Anbietern.
 - Ohne ISBN braucht die automatische Suche einen Autor im EPUB. Andere Bücher lassen sich über "Identifizieren" zuordnen.

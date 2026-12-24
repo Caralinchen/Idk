@@ -2,8 +2,10 @@ using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Jellyfin.Plugin.Buecher.Html;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Buecher.Reading;
 
@@ -35,9 +37,13 @@ public sealed class BookFiles
     private readonly ILibraryManager _libraryManager;
     private readonly ConcurrentDictionary<string, Ticket> _tickets = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
+    private readonly RarBook _rar;
+    private readonly ILogger<BookFiles> _logger;
 
-    public BookFiles(ILibraryManager libraryManager)
+    public BookFiles(ILibraryManager libraryManager, IApplicationPaths paths, ILogger<BookFiles> logger)
     {
+        _logger = logger;
+        _rar = new RarBook(Path.Combine(paths.CachePath, "buecherregal"));
         _libraryManager = libraryManager;
     }
 
@@ -50,7 +56,7 @@ public sealed class BookFiles
             return null;
         }
 
-        var (kind, files) = Inspect(path);
+        var (kind, files) = Inspect(path, ex => _logger.LogWarning(ex, "Bücherregal: {Path} lässt sich nicht lesen", path));
         return new OpenBook(kind, kind is "epub" or "html" or "comic" ? TicketFor(userId, itemId, path) : string.Empty, files);
     }
 
@@ -69,6 +75,11 @@ public sealed class BookFiles
             return HtmlBook.Read(t.Path, name) is { } data ? (data, HtmlBook.IsHtml(name) ? "text/html; charset=utf-8" : type) : null;
         }
 
+        if (t.Rar)
+        {
+            return _pictures.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase) && _rar.Read(t.Path, ticket, name) is { } picture ? (picture, type) : null;
+        }
+
         using var zip = ZipFile.OpenRead(t.Path);
         var entry = zip.GetEntry(name) ?? zip.Entries.FirstOrDefault(e => string.Equals(e.FullName, name, StringComparison.OrdinalIgnoreCase));
         if (entry is null || entry.Length > 200_000_000)
@@ -83,7 +94,7 @@ public sealed class BookFiles
     }
 
     /// <summary>Erkennt das Format am Inhalt, nicht am Dateinamen.</summary>
-    public static (string Kind, IReadOnlyList<BookEntry> Files) Inspect(string path)
+    public static (string Kind, IReadOnlyList<BookEntry> Files) Inspect(string path, Action<Exception>? onError = null)
     {
         if (HtmlBook.IsHtml(path))
         {
@@ -102,6 +113,21 @@ public sealed class BookFiles
             return ("pdf", []);
         }
 
+        if (RarBook.IsArchive(head.AsSpan(0, length)))
+        {
+            try
+            {
+                var pages = RarBook.List(path, IsPicture);
+                return (pages.Count > 0 ? "comic" : "unknown", pages);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Beschädigte oder verschlüsselte Archive meldet die Bibliothek mit verschiedenen Fehlern.
+                onError?.Invoke(ex);
+                return ("unknown", []);
+            }
+        }
+
         if (length < 2 || head[0] != 'P' || head[1] != 'K')
         {
             return ("unknown", []);
@@ -118,15 +144,26 @@ public sealed class BookFiles
             }
 
             var pictures = zip.Entries
-                .Where(e => _pictures.Contains(Path.GetExtension(e.FullName), StringComparer.OrdinalIgnoreCase)
-                    && !e.FullName.StartsWith("__MACOSX", StringComparison.Ordinal) && !e.Name.StartsWith('.'))
+                .Where(e => IsPicture(e.FullName))
                 .Select(e => new BookEntry(e.FullName, e.Length)).ToList();
             return pictures.Count > 0 ? ("comic", pictures) : ("unknown", []);
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException ex)
         {
+            onError?.Invoke(ex);
             return ("unknown", []);
         }
+    }
+
+    private static bool IsPicture(string name)
+        => _pictures.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)
+            && !name.StartsWith("__MACOSX", StringComparison.Ordinal) && !name.Split('/', '\\')[^1].StartsWith('.');
+
+    private static bool IsRar(string path)
+    {
+        var head = new byte[8];
+        using var stream = File.OpenRead(path);
+        return RarBook.IsArchive(head.AsSpan(0, stream.ReadAtLeast(head, head.Length, false)));
     }
 
     // Dasselbe Ticket wiederverwenden, damit der Browser schon geladene Teile behalten kann.
@@ -139,6 +176,7 @@ public sealed class BookFiles
             foreach (var old in _tickets.Where(t => t.Value.Expires < now).ToList())
             {
                 _tickets.TryRemove(old.Key, out _);
+                _rar.Forget(old.Key);
             }
 
             var known = _tickets.FirstOrDefault(t => t.Value.User == userId && t.Value.Item == itemId && t.Value.Path == path && t.Value.Changed == changed);
@@ -149,12 +187,12 @@ public sealed class BookFiles
             }
 
             var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(20));
-            _tickets[id] = new Ticket(userId, itemId, path, changed) { Expires = now + _lifetime };
+            _tickets[id] = new Ticket(userId, itemId, path, changed, IsRar(path)) { Expires = now + _lifetime };
             return id;
         }
     }
 
-    private sealed record Ticket(Guid User, Guid Item, string Path, DateTime Changed)
+    private sealed record Ticket(Guid User, Guid Item, string Path, DateTime Changed, bool Rar)
     {
         public DateTime Expires { get; set; }
     }

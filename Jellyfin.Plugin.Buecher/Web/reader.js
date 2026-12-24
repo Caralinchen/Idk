@@ -1,10 +1,10 @@
-import { api, authorization, base, el, read, write } from './app.js?v=1.5.0';
+import { api, authorization, base, el, read, write } from './app.js?v=1.6.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.5.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.6.0`, onload: ok, onerror: no })));
 }
 
 // Buch schon beim Antippen vorbereiten, damit "Lesen" sofort reagiert.
@@ -119,7 +119,7 @@ export async function openReader(book, saved, save, onClose) {
             if (stale()) return;
             console.error(e);
             stage.replaceChildren(el('p', { className: 'hint' }, e.message === 'format'
-                ? 'Dieses Format kann der Reader nicht anzeigen. Er liest EPUB, HTML, PDF und CBZ.' : 'Das Buch konnte nicht geöffnet werden.'));
+                ? 'Dieses Format kann der Reader nicht anzeigen. Er liest EPUB, HTML, PDF, CBZ und CBR.' : 'Das Buch konnte nicht geöffnet werden.'));
         }
     }
     await start();

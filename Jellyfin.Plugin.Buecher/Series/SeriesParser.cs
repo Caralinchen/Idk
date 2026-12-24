@@ -90,6 +90,13 @@ public static partial class SeriesParser
             return Create(m.Groups["series"].Value, folder, m, authors);
         }
 
+        // Heft 046, Heft 1968-17: nur wenn der Ordner genauso heißt
+        m = IssueRegex().Match(name);
+        if (m.Success && TextTools.Same(m.Groups["series"].Value, folder))
+        {
+            return Create(m.Groups["series"].Value, folder, m, authors);
+        }
+
         return null;
     }
 
@@ -134,6 +141,9 @@ public static partial class SeriesParser
 
     [GeneratedRegex(@"^" + Num + @"(?:\s*[-–]\s+|\s+[-–]\s*|\.\s+)(?<name>.+)$")]
     private static partial Regex LeadingNumberRegex();
+
+    [GeneratedRegex(@"^(?<series>.+?)[\s\-]+" + Num + @"$")]
+    private static partial Regex IssueRegex();
 
     [GeneratedRegex(@"^(?<series>.+?)\s+" + Num + @"\s+[-–]\s+(?<name>.+)$")]
     private static partial Regex MiddleNumberRegex();
