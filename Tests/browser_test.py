@@ -19,6 +19,11 @@ with sync_playwright() as p:
     page = p.chromium.launch().new_page(viewport={"width": 1100, "height": 800})
     log = []
     page.on("console", lambda m: log.append(m.text[:200]) if m.type in ("error", "warning") else None)
+    # Wie ein Browser, der noch die alte config.json ohne diesen Reader gespeichert hat.
+    old = json.loads(urllib.request.urlopen(f"{URL}/web/config.json").read())
+    assert "buecherregalPlayer" in old["plugins"]
+    old["plugins"].remove("buecherregalPlayer")
+    page.route("**/web/config.json", lambda route: route.fulfill(json=old))
     page.goto(f"{URL}/web/")
     page.wait_for_selector("input[type=password]", state="attached", timeout=60000)
     if not page.locator("#txtManualName").is_visible():

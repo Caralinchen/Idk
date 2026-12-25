@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.1.0
+- Behoben: Der Reader fehlte, wenn der Browser noch eine alte config.json von Jellyfin gespeichert hatte
+
 ## 1.8.0.0
 - Die eigene Bücherseite unter /Buecher ist entfernt, gelesen wird direkt in Jellyfin
 - Angefangene Bücher stehen in Jellyfin unter "Weiterlesen"

@@ -1,5 +1,18 @@
 // Meldet das Bücherregal in der Jellyfin-Oberfläche als Abspieler für Bücher an.
 // Jellyfin nimmt den Abspieler mit der kleinsten Priorität, die eingebauten haben 1.
+// Browser halten oft eine alte config.json fest, in der dieser Abspieler noch fehlt.
+// Jellyfin lädt sie genau einmal per XMLHttpRequest. Eine eigene Adresse umgeht den alten Stand.
+{
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+        if (/(^|\/)config\.json$/.test(String(url))) {
+            XMLHttpRequest.prototype.open = open;
+            url = url + '?buecherregal=' + Date.now();
+        }
+        return open.call(this, method, url, ...rest);
+    };
+}
+
 window.buecherregalPlayer = async () => class {
     constructor({ events, loading }) {
         this.name = 'Bücherregal';
