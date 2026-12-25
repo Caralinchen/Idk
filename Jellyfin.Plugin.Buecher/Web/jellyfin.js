@@ -29,20 +29,16 @@ document.addEventListener('viewshow', async e => {
         if (item.Type !== 'Book') return;
         const list = await api.getJSON(api.getUrl('Buecher/Versionen/' + id));
         if (page.buecherAnfrage !== mark || list.Versions.length < 2) return;
-        const form = document.createElement('form'), box = document.createElement('div'), select = document.createElement('select', { is: 'emby-select' });
-        form.className = 'trackSelections focuscontainer-x buecherVersionen';
+        const place = page.querySelector('.trackSelections') || page.querySelector('.mainDetailButtons');
+        // Als HTML wie in Jellyfins eigener Vorlage, damit das Feld auch auf dem Fernseher funktioniert.
+        place.insertAdjacentHTML('afterend', '<form class="trackSelections focuscontainer-x buecherVersionen">'
+            + '<div class="selectContainer trackSelectionFieldContainer flex-shrink-zero">'
+            + '<select is="emby-select" class="detailTrackSelect" label="Version"></select></div></form>');
+        const form = page.querySelector('.buecherVersionen'), select = form.querySelector('select');
         form.addEventListener('submit', x => x.preventDefault());
-        box.className = 'selectContainer trackSelectionFieldContainer flex-shrink-zero';
-        select.setAttribute('is', 'emby-select');
-        select.setAttribute('label', 'Version');
-        select.className = 'detailTrackSelect';
         for (const v of list.Versions) select.add(new Option(v.Name, v.Id));
         select.value = chosen.get(id) ?? list.Selected;
         select.addEventListener('change', () => chosen.set(id, select.value));
-        box.append(select);
-        form.append(box);
-        const place = page.querySelector('.trackSelections');
-        place ? place.after(form) : page.querySelector('.mainDetailButtons')?.after(form);
     } catch (error) {
         console.warn('Bücherregal: Versionen nicht geladen', error);
     }
