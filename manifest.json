@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.16.1.0",
+        "changelog": "- Auch Fanfiction als EPUB oder PDF wird nicht mehr bei Buchkatalogen gesucht, bisher galt das nur für HTML\n- Reste wie `&lt;3` verschwinden aus den Genres",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.16.1.0/buecherregal_1.16.1.0.zip",
+        "checksum": "91435aa4ba5e0e6a5d72d037df0a2eb4",
+        "timestamp": "2026-12-25T21:48:27Z"
+      },
+      {
         "version": "1.16.0.0",
         "changelog": "- Jeder Benutzer hat seine eigene Ansicht beim Lesen, auf allen Geräten gleich: unter Einstellungen → Bücher lesen oder mit \"Aa\" im Reader\n- Die Plugin-Einstellung ist nur noch der Standard für neue Benutzer",
         "targetAbi": "12.4.0.0",
