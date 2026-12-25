@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.12.0.0
+- Sprache, Serie und Sammlungen bei Fanfiction sind anklickbar und filterbar
+
 ## 1.11.0.0
 - Neue Ordnerregeln: Unterordner eines einzelnen Buchs sind Versionen und erscheinen nicht mehr als Ordner
 - Bei Serien bleibt jeder Band ein eigenes Buch, passende Dateien aus Unterordnern werden Versionen des Bands

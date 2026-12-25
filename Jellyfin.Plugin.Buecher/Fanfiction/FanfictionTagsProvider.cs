@@ -26,11 +26,11 @@ public class FanfictionTagsProvider : ICustomMetadataProvider<Book>, IHasItemCha
             return Task.FromResult(ItemUpdateType.None);
         }
 
-        item.Tags = tags;
+        item.Tags = [.. item.Tags, .. tags];
         return Task.FromResult(ItemUpdateType.MetadataEdit);
     }
 
     private static string[] Missing(BaseItem item)
-        => string.IsNullOrEmpty(item.Path) || item.Tags.Length > 0 || item.IsLocked || item.LockedFields.Contains(MetadataField.Tags)
-            ? [] : FanfictionInfo.Tags(FanfictionInfo.Read(item.Path));
+        => string.IsNullOrEmpty(item.Path) || item.IsLocked || item.LockedFields.Contains(MetadataField.Tags)
+            ? [] : FanfictionInfo.Missing(FanfictionInfo.Read(item.Path), item.Tags);
 }

@@ -84,21 +84,19 @@ function tagRows(page, item, details, current) {
         label.className = 'MuiTypography-root MuiTypography-body1 label';
         values.className = 'focuscontainer-x MuiBox-root';
         label.textContent = de && german[d.Label] || d.Label;
-        const plain = /^(Language|Series|Collection|Stats)/i.test(d.Label);
         const list = d.Label === 'Stats' ? d.Values[0].split(/\s+(?=[A-Z][a-z]+: )/) : d.Values;
         list.forEach((value, i) => {
-            const part = document.createElement('span'), href = !plain && links.get(value.toLowerCase());
+            const part = document.createElement('span'), link = document.createElement('a');
+            // Bei "Part 1 of Serie" führt der Name der Serie zu allen Teilen.
+            const [, number, series] = d.Label === 'Series' && value.match(/^Part (\d+) of (.+)$/) || [];
+            const href = d.Label !== 'Stats' && links.get((series || value).toLowerCase());
             if (i) part.append(', ');
-            if (href) {
-                const link = document.createElement('a');
-                link.className = 'emby-button button-link';
-                link.style.color = 'inherit';
-                link.href = href;
-                link.textContent = value;
-                part.append(link);
-            } else {
-                part.append(de && d.Label === 'Stats' ? value.replace(/^[A-Za-z]+/, w => germanStats[w] || w) : value);
-            }
+            link.className = 'emby-button button-link';
+            link.style.color = 'inherit';
+            if (href) link.href = href;
+            else link.style.cursor = 'default';
+            link.textContent = series ? `${series} (${de ? 'Teil' : 'Part'} ${number})` : de && d.Label === 'Stats' ? value.replace(/^[A-Za-z]+/, w => germanStats[w] || w) : value;
+            part.append(link);
             values.append(part);
         });
         group.append(label, values);
@@ -149,7 +147,7 @@ async function pdfDetails(api, id, version) {
         let text = r.text.replace(/\s+/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
         if (r.Label === 'Stats') text = text.replace(/(Chapters: \d+\/(?:\d+|\?)).*$/, '$1');
         // In Tags selbst kommen bei Archive of Our Own keine Kommas vor.
-        return { Label: r.Label, Values: /^(Language|Series|Stats)/.test(r.Label) ? [text] : text.split(/, ?/).filter(Boolean) };
+        return { Label: r.Label, Values: r.Label === 'Series' ? text.split(/,\s*(?=Part \d+ of )/) : /^(Language|Stats)/.test(r.Label) ? [text] : text.split(/, ?/).filter(Boolean) };
     }).filter(r => r.Values[0]);
     pdfKnown.set(id, details);
     return details;

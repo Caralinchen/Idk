@@ -13,7 +13,6 @@ public sealed record FanfictionDetail(string Label, IReadOnlyList<string> Values
 /// <summary>Liest den Kasten mit Rating, Fandom, Figuren und Tags aus EPUB und HTML. PDFs liest die Weboberfläche mit PDF.js.</summary>
 public static partial class FanfictionInfo
 {
-    private static readonly string[] _noTags = ["Language", "Series", "Collection", "Stats"];
     private static readonly ConcurrentDictionary<string, (DateTime Changed, IReadOnlyList<FanfictionDetail> Details)> _cache = new(StringComparer.Ordinal);
 
     /// <summary>Liefert die Zeilen in der Reihenfolge der Datei, bei anderen Büchern eine leere Liste.</summary>
@@ -48,10 +47,23 @@ public static partial class FanfictionInfo
         }
     }
 
-    /// <summary>Alle Werte, die als Tags in Jellyfin taugen, also ohne Sprache, Reihe, Sammlung und Statistik.</summary>
+    /// <summary>Alle Werte, die als Tags in Jellyfin taugen, also ohne die Statistik.</summary>
     public static string[] Tags(IReadOnlyList<FanfictionDetail> details)
-        => details.Where(d => !_noTags.Any(n => d.Label.StartsWith(n, StringComparison.OrdinalIgnoreCase)))
-            .SelectMany(d => d.Values).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        => details.Where(d => !IsLabel(d, "Stats")).SelectMany(d => d.Values.Select(v => IsLabel(d, "Series") ? PartRegex().Replace(v, string.Empty) : v))
+            .Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>
+    /// Tags, die beim Buch noch fehlen. Hat jemand Tags entfernt oder eigene statt dieser eingetragen, bleibt alles, wie es ist.
+    /// </summary>
+    public static string[] Missing(IReadOnlyList<FanfictionDetail> details, IReadOnlyCollection<string> existing)
+    {
+        // Sprache, Serie und Sammlung kamen später dazu und werden bei älteren Büchern ergänzt.
+        var first = Tags(details.Where(d => !IsLabel(d, "Language") && !IsLabel(d, "Series") && !IsLabel(d, "Collection")).ToList());
+        return existing.Count > 0 && (first.Length == 0 || first.Except(existing, StringComparer.OrdinalIgnoreCase).Any())
+            ? [] : Tags(details).Except(existing, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static bool IsLabel(FanfictionDetail detail, string label) => detail.Label.StartsWith(label, StringComparison.OrdinalIgnoreCase);
 
     public static IReadOnlyList<FanfictionDetail> Parse(string html)
     {
@@ -68,7 +80,8 @@ public static partial class FanfictionInfo
             var text = Text(row.Groups[2].Value);
             if (label.Length > 0 && (links.Count > 0 || text.Length > 0))
             {
-                result.Add(new FanfictionDetail(label, links.Count > 0 ? links : [text]));
+                // Ein Werk kann zu mehreren Serien gehören: "Part 1 of A, Part 3 of B".
+                result.Add(new FanfictionDetail(label, links.Count > 0 ? links : label.Equals("Series", StringComparison.OrdinalIgnoreCase) ? SeriesRegex().Split(text) : [text]));
             }
         }
 
@@ -103,6 +116,12 @@ public static partial class FanfictionInfo
 
     [GeneratedRegex(@"<a\b[^>]*>(.*?)</a>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex LinkRegex();
+
+    [GeneratedRegex(@",\s*(?=Part [0-9]+ of )")]
+    private static partial Regex SeriesRegex();
+
+    [GeneratedRegex("^Part [0-9]+ of ")]
+    private static partial Regex PartRegex();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();

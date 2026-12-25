@@ -129,6 +129,10 @@ with sync_playwright() as p:
             rows = box.evaluate_all("b => Object.fromEntries(b.map(t => [t.dataset.angabe, t.querySelector('.detailsGroupItem > div').textContent]))")
             assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1", rows
             assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
+            assert rows["Series"] == "Nachtreihe (Part 2)", rows
+            if name != "Sternweg":
+                linked = box.evaluate_all("b => b.filter(t => t.querySelector('a[href]')).map(t => t.dataset.angabe)")
+                assert {"Language", "Series", "Collections", "Characters"} <= set(linked) and "Stats" not in linked, linked
             page.wait_for_timeout(1500)
             assert box.count() == len(rows)
             assert page.locator("#itemDetailPage:not(.hide) .itemDetailsGroup > .buecherTags").count() == len(rows)
@@ -141,6 +145,10 @@ with sync_playwright() as p:
         page.wait_for_function("location.hash.includes('type=tag')")
         page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
         print("Tag geöffnet")
+        page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+        page.locator("#itemDetailPage:not(.hide) .buecherTags[data-angabe=Series] a").first.click()
+        page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
+        print("Serie geöffnet")
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
         print(page.url)

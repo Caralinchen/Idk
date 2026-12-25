@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.11.0';
+import { openReader } from './reader.js?v=1.12.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.11.0"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.12.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
