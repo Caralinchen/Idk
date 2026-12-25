@@ -124,7 +124,7 @@ public class BookFolderResolver : IItemResolver, IMultiItemResolver
     private static Book AsBook(string path, string folder) => new()
     {
         Path = path,
-        Name = Html.HtmlBook.IsIndex(path) ? Path.GetFileName(folder) : Path.GetFileNameWithoutExtension(path)
+        Name = Html.HtmlBook.IsIndex(path) ? Path.GetFileName(folder) : SeriesParser.WithoutArchiveEnd(Path.GetFileNameWithoutExtension(path))
     };
 
     private IReadOnlyList<string> Roots()

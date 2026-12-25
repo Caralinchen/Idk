@@ -91,7 +91,7 @@ time.sleep(5)
 again = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book")["Items"]
 assert {b["Id"] for b in again} == {b["Id"] for b in books}, [b["Name"] for b in again]
 folders = [f["Name"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder")["Items"]]
-assert not {"Weitere Versionen", "PDF", "Extras", "Einzelstern", "Zwei Formate", "Nurhtml"} & set(folders) and {"stille_naechte", "Meine Serie"} <= set(folders), folders
+assert not {"Weitere Versionen", "PDF", "Kurzgeschichten", "Einzelstern", "Zwei Formate", "Nurhtml"} & set(folders) and {"stille_naechte", "Meine Serie"} <= set(folders), folders
 menu = lambda text: next([v["Name"] for v in call(f"Buecher/Versionen/{b['Id']}")["Versions"]] for b in books if text in b["Name"])
 assert [menu(n) for n in ("Anfang", "Ende", "Bonus", "Einzelstern", "Zwei Formate", "Nurhtml", "erste nacht")] == [["EPUB", "PDF"], ["EPUB"], ["EPUB"], ["HTML"], ["EPUB", "HTML", "PDF"], ["HTML", "PDF"], ["HTML"]]
 print("Ordnerregeln stimmen", folders)

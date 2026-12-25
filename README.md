@@ -64,6 +64,7 @@ Titel/Weitere Versionen/Titel (ohne Cover).pdf
 - **Kein Buch im Ordner:** Er bleibt ein normaler Ordner. Ein Zwischenordner wie "Weitere Versionen" wird übersprungen.
 - Gleicher Name und anderes Format im selben Ordner zählt auch als Version.
 - Nummerierte Dateien wie `01 - Titel.html` sind Teile einer Serie. Im Zweifel bleibt eine Datei ein eigenes Buch.
+- Unterordner namens "Extras" übergeht Jellyfin selbst, dort liegende Bücher erscheinen nur als Version.
 - Eine `.ignore`-Datei blendet einen Ordner in Jellyfin aus. Liegt ein Buch nur dort, ist es unsichtbar, also dann löschen und neu scannen.
 
 ## Tags bei Fanfiction
