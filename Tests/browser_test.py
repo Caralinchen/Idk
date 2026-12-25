@@ -272,7 +272,7 @@ with sync_playwright() as p:
         done = call(f"Users/{login['User']['Id']}/Items/{comic}", token=token)["UserData"]
         assert done["Played"], done
         near = call(f"Buecher/Nachbarn/{next(b['Id'] for b in books if b['Name'] == 'Heftreihe 002')}", token=token)
-        assert near["Previous"]["Id"] == comic and near["Next"] is None and near["Count"] == 2, near
+        assert near["Previous"]["Id"] == comic and near.get("Next") is None and near["Count"] == 2, near
         page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
         page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
         assert "Heftreihe 002" in page.locator("#itemDetailPage:not(.hide) .itemName").first.inner_text()
