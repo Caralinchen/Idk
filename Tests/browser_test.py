@@ -80,6 +80,41 @@ with sync_playwright() as p:
                     reader.locator('[aria-label="Buch schließen"]').click()
                     page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
             print("Geöffnet und geschlossen:", name)
+        # Versionsmenü wie bei Filmen
+        item = next(b["Id"] for b in books if b["Name"] == "Mondweg")
+        def details():
+            page.evaluate("h => { location.hash = h; }", "#/home")
+            page.wait_for_timeout(1500)
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text="Mondweg").first.wait_for(timeout=30000)
+            menu = page.locator("#itemDetailPage:not(.hide) .buecherVersionen select")
+            menu.wait_for(timeout=10000)
+            return menu
+        def read(check):
+            page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
+            check(page.frame_locator("#buecherregalReader"))
+            page.wait_for_timeout(1800)
+            percent = page.frame_locator("#buecherregalReader").locator("output").inner_text()
+            page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
+            page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+            return percent
+        menu = details()
+        assert menu.locator("option").all_inner_texts() == ["EPUB", "HTML", "PDF (ohne Cover)"], menu.locator("option").all_inner_texts()
+        page.screenshot(path="dist/bilder/versionen.png")
+        menu.select_option(label="PDF (ohne Cover)")
+        def turn(reader):
+            reader.locator(".stage canvas").wait_for(timeout=20000)
+            reader.locator('[aria-label="Weiterblättern"]').click()
+        assert read(turn) == "50 %"
+        menu = details()
+        assert menu.evaluate("s => s.selectedOptions[0].text") == "PDF (ohne Cover)"
+        menu.select_option(label="HTML")
+        percent = read(lambda reader: reader.frame_locator(".stage iframe").locator("text=Mondweg als HTML").first.wait_for(state="attached", timeout=20000))
+        assert 40 <= int(percent.split()[0]) <= 60, percent
+        page.reload()
+        menu = details()
+        assert menu.evaluate("s => s.selectedOptions[0].text") == "HTML"
+        print("Versionen gewechselt")
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
         print(page.url)

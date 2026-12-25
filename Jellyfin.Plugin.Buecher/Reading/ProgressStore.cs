@@ -12,6 +12,9 @@ public sealed class ReadingProgress
     /// <summary>Gets or sets den Fortschritt von 0 bis 100.</summary>
     public double Percent { get; set; }
 
+    /// <summary>Gets or sets die gelesene Fassung, leer für die Hauptdatei.</summary>
+    public string Version { get; set; } = string.Empty;
+
     /// <summary>Gets or sets den Zeitpunkt der letzten Änderung.</summary>
     public DateTime Updated { get; set; }
 }
@@ -43,12 +46,12 @@ public sealed class ProgressStore
         }
     }
 
-    public void Set(Guid userId, Guid itemId, string position, double percent)
+    public void Set(Guid userId, Guid itemId, string position, double percent, string version = "")
     {
         lock (_lock)
         {
             var all = Load(userId);
-            all[itemId.ToString("N")] = new ReadingProgress { Position = position, Percent = Math.Clamp(percent, 0, 100), Updated = DateTime.UtcNow };
+            all[itemId.ToString("N")] = new ReadingProgress { Position = position, Version = version, Percent = Math.Clamp(percent, 0, 100), Updated = DateTime.UtcNow };
             Save(userId, all);
         }
     }

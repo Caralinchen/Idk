@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.Buecher.Reading;
 
+/// <summary>Fassungen eines Buchs und die zuletzt gelesene.</summary>
+public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected);
+
 /// <summary>Neuer Lesestand.</summary>
 public sealed class ProgressUpdate
 {
@@ -13,6 +16,9 @@ public sealed class ProgressUpdate
 
     [Range(0, 100)]
     public double Percent { get; set; }
+
+    [StringLength(64)]
+    public string? Version { get; set; }
 }
 
 /// <summary>Liefert den Reader aus und verwaltet den Lesestand.</summary>
@@ -76,14 +82,49 @@ public class BuecherController : ControllerBase
     /// <summary>Öffnet ein Buch und liefert Format, Ticket und Dateiliste.</summary>
     [HttpGet("Oeffnen/{itemId}")]
     [Authorize]
-    public ActionResult<OpenBook> OpenBook([FromRoute, Required] Guid itemId)
+    public ActionResult<OpenBook> OpenBook([FromRoute, Required] Guid itemId, [FromQuery] string? version)
     {
         if (UserId() is not { } user)
         {
             return Forbid();
         }
 
-        return _books.Open(user, itemId) is { } book ? book : NotFound();
+        return _books.Open(user, itemId, version) is { } book ? book : NotFound();
+    }
+
+    /// <summary>Liefert die Fassungen für das Menü auf der Buchseite.</summary>
+    [HttpGet("Versionen/{itemId}")]
+    [Authorize]
+    public ActionResult<VersionList> GetVersions([FromRoute, Required] Guid itemId)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        if (_books.Versions(user, itemId) is not { } versions)
+        {
+            return NotFound();
+        }
+
+        var last = _store.Get(user).GetValueOrDefault(itemId.ToString("N"))?.Version;
+        return new VersionList(versions, versions.Any(v => v.Id == last) ? last! : string.Empty);
+    }
+
+    /// <summary>Liefert Abschnitte eines PDFs. Das Ticket ersetzt die Anmeldung.</summary>
+    [HttpGet("Pdf/{ticket}")]
+    [AllowAnonymous]
+    public ActionResult PdfPart([FromRoute, Required] string ticket)
+    {
+        if (_books.OpenPdf(ticket) is not { } stream)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers.CacheControl = "private, max-age=86400";
+        return File(stream, "application/pdf", true);
     }
 
     /// <summary>Liefert ein Kapitel oder Bild. Das Ticket ersetzt die Anmeldung.</summary>
@@ -123,7 +164,7 @@ public class BuecherController : ControllerBase
             return NotFound();
         }
 
-        _store.Set(user, itemId, update.Position, update.Percent);
+        _store.Set(user, itemId, update.Position, update.Percent, update.Version ?? string.Empty);
         return NoContent();
     }
 

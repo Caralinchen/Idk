@@ -54,7 +54,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 12 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 13 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)

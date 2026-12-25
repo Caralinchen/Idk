@@ -27,3 +27,9 @@ for number, name in ((1, "erste nacht"), (2, "zweite nacht")):
     path = pathlib.Path(sys.argv[1]) / f"Fanfiction/stille_naechte/Weitere Versionen/0{number} - {name} - Anonym ({53112060 + number}).html"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f'<html><body><p><a href="http://archiveofourown.org/">Archive of Our Own</a></p><h1>{name}</h1><div class="byline">by <a rel="author" href="x">Anonym</a></div><p>Summary</p><blockquote class="userstuff"><p>Kurz.</p></blockquote></body></html>', "utf-8")
+
+epub("Fanfiction/Mondweg/Mondweg.epub", "Mondweg", "Anonym")
+side = pathlib.Path(sys.argv[1]) / "Fanfiction/Mondweg/Weitere Versionen"
+side.mkdir(parents=True, exist_ok=True)
+(side / ".ignore").write_text("")
+(side / "Mondweg.html").write_text("<html><body><h1>Mondweg als HTML</h1>" + "<p>Der Mond stand hell.</p>" * 400 + "</body></html>", "utf-8")

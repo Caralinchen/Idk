@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.8.1';
+import { openReader } from './reader.js?v=1.9.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.8.1"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.9.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -46,15 +46,19 @@ async function start() {
     try { token = window.parent.ApiClient?.accessToken(); } catch { /* andere Herkunft */ }
     try {
         const user = await (await api('Users/Me')).json();
-        const [item, all] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json())]);
+        const [item, all, list] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json()), api('Buecher/Versionen/' + encodeURIComponent(id)).then(r => r.json())]);
+        const wanted = query.get('version') ?? list.Selected;
+        const version = list.Versions.some(v => v.Id === wanted) ? wanted : '';
         // Von vorn, wenn es gewünscht ist oder das Buch in Jellyfin als gelesen markiert wurde.
         const fresh = query.has('anfang') || (item.UserData?.Played && !item.UserData.PlaybackPositionTicks);
         let last = fresh ? null : all[item.Id];
+        // Eine Stelle gilt nur in ihrer Fassung, der Anteil am Buch in allen.
+        if (last && (last.Version || '') !== version) last = { Position: null, Percent: last.Percent };
         const save = (position, percent, final) => {
-            last = { Position: position, Percent: percent };
+            last = { Position: position, Percent: percent, Version: version };
             return api('Buecher/Lesestand/' + item.Id, { method: 'PUT', json: last, keepalive: !!final });
         };
-        openReader({ id: item.Id, title: item.Name }, last, save, async finished => {
+        openReader({ id: item.Id, title: item.Name, version }, last, save, async finished => {
             if (finished) {
                 try {
                     await api('Buecher/Lesestand/' + item.Id, { method: 'DELETE' });

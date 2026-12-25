@@ -20,6 +20,12 @@ public class HtmlBookResolver : ItemResolver<Book>
             return false;
         }
 
+        // Fassungen eines anderen Buchs erscheinen dort im Versionsmenü.
+        if (Reading.BookVersions.IsSideVersion(path))
+        {
+            return false;
+        }
+
         var folder = Path.GetDirectoryName(path);
         for (var level = 0; level < 4 && !string.IsNullOrEmpty(folder); level++)
         {

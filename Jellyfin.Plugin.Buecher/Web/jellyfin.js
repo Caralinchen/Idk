@@ -1,3 +1,4 @@
+(() => {
 // Meldet das Bücherregal in der Jellyfin-Oberfläche als Abspieler für Bücher an.
 // Jellyfin nimmt den Abspieler mit der kleinsten Priorität, die eingebauten haben 1.
 // Browser halten oft eine alte config.json fest, in der dieser Abspieler noch fehlt.
@@ -11,6 +12,41 @@
         return open.call(this, method, url, ...rest);
     };
 }
+
+// Auf der Buchseite gewählte Fassungen, bis die Seite neu geladen wird.
+const chosen = new Map();
+
+// Versionsmenü auf der Buchseite, an derselben Stelle und im selben Stil wie bei Filmen.
+document.addEventListener('viewshow', async e => {
+    const page = e.target;
+    if (page?.id !== 'itemDetailPage') return;
+    page.querySelector('.buecherVersionen')?.remove();
+    const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
+    if (!id || !api?.getCurrentUserId()) return;
+    const mark = page.buecherAnfrage = {};
+    try {
+        const item = await api.getItem(api.getCurrentUserId(), id);
+        if (item.Type !== 'Book') return;
+        const list = await api.getJSON(api.getUrl('Buecher/Versionen/' + id));
+        if (page.buecherAnfrage !== mark || list.Versions.length < 2) return;
+        const form = document.createElement('form'), box = document.createElement('div'), select = document.createElement('select', { is: 'emby-select' });
+        form.className = 'trackSelections focuscontainer-x buecherVersionen';
+        form.addEventListener('submit', x => x.preventDefault());
+        box.className = 'selectContainer trackSelectionFieldContainer flex-shrink-zero';
+        select.setAttribute('is', 'emby-select');
+        select.setAttribute('label', 'Version');
+        select.className = 'detailTrackSelect';
+        for (const v of list.Versions) select.add(new Option(v.Name, v.Id));
+        select.value = chosen.get(id) ?? list.Selected;
+        select.addEventListener('change', () => chosen.set(id, select.value));
+        box.append(select);
+        form.append(box);
+        const place = page.querySelector('.trackSelections');
+        place ? place.after(form) : page.querySelector('.mainDetailButtons')?.after(form);
+    } catch (error) {
+        console.warn('Bücherregal: Versionen nicht geladen', error);
+    }
+}, true);
 
 window.buecherregalPlayer = async () => class {
     constructor({ events, loading }) {
@@ -39,7 +75,8 @@ window.buecherregalPlayer = async () => class {
         frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999999;background:#fff';
         // Jellyfin übergibt 0, wenn ein angefangenes Buch von vorn beginnen soll.
         const restart = !options.startPositionTicks && this.item.UserData?.PlaybackPositionTicks > 0;
-        frame.src = '../Buecher/Leser?lesen=' + encodeURIComponent(this.item.Id) + (restart ? '&anfang=1' : '');
+        frame.src = '../Buecher/Leser?lesen=' + encodeURIComponent(this.item.Id) + (restart ? '&anfang=1' : '')
+            + (chosen.has(this.item.Id) ? '&version=' + encodeURIComponent(chosen.get(this.item.Id)) : '');
         this.frame = frame;
         this.focused = document.activeElement;
         this.overflow = document.body.style.overflow;
@@ -82,3 +119,4 @@ window.buecherregalPlayer = async () => class {
     seekable() { return false; }
     getBufferedRanges() { return []; }
 };
+})();

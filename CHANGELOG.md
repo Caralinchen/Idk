@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.9.0.0
+- Versionsmenü auf der Buchseite wie bei Filmen, zum Beispiel EPUB, HTML und PDF aus dem Ordner "Weitere Versionen"
+- Beim Wechsel der Version geht es ungefähr an derselben Stelle weiter
+
 ## 1.8.1.0
 - Behoben: Der Reader fehlte, wenn der Browser noch eine alte config.json von Jellyfin gespeichert hatte
 

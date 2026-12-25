@@ -48,7 +48,7 @@ public sealed class BookFiles
     }
 
     /// <summary>Öffnet ein Buch für einen Benutzer. Liefert null, wenn er es nicht sehen darf.</summary>
-    public OpenBook? Open(Guid userId, Guid itemId)
+    public OpenBook? Open(Guid userId, Guid itemId, string? version)
     {
         var path = _libraryManager.GetItemById<Book>(itemId, userId)?.Path;
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
@@ -56,8 +56,33 @@ public sealed class BookFiles
             return null;
         }
 
+        if (!string.IsNullOrEmpty(version))
+        {
+            path = BookVersions.Find(path).FirstOrDefault(v => v.Id == version)?.Path;
+            if (path is null)
+            {
+                return null;
+            }
+        }
+
         var (kind, files) = Inspect(path, ex => _logger.LogWarning(ex, "Bücherregal: {Path} lässt sich nicht lesen", path));
-        return new OpenBook(kind, kind is "epub" or "html" or "comic" ? TicketFor(userId, itemId, path) : string.Empty, files);
+        return new OpenBook(kind, kind == "unknown" ? string.Empty : TicketFor(userId, itemId, path), files);
+    }
+
+    /// <summary>Liefert die Fassungen eines Buchs.</summary>
+    public IReadOnlyList<BookVersion>? Versions(Guid userId, Guid itemId)
+        => _libraryManager.GetItemById<Book>(itemId, userId)?.Path is { Length: > 0 } path && File.Exists(path) ? BookVersions.Find(path) : null;
+
+    /// <summary>Öffnet das PDF zum Ticket. Der Reader holt daraus nur einzelne Abschnitte.</summary>
+    public Stream? OpenPdf(string ticket)
+    {
+        if (!_tickets.TryGetValue(ticket, out var t) || t.Expires < DateTime.UtcNow || !t.Path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        t.Expires = DateTime.UtcNow + _lifetime;
+        return new FileStream(t.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, true);
     }
 
     /// <summary>Liefert eine Datei aus dem Buch, das zum Ticket gehört.</summary>

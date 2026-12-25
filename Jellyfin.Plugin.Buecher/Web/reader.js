@@ -1,16 +1,16 @@
-import { api, authorization, base, el, read, write } from './app.js?v=1.8.1';
+import { api, base, el, read, write } from './app.js?v=1.9.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.8.1`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.9.0`, onload: ok, onerror: no })));
 }
 
 // Das Buch auf dem Server öffnen und die passende Bibliothek laden.
 let warm = null;
 function prepare(book) {
-    const open = api('Buecher/Oeffnen/' + book.id).then(r => r.json());
+    const open = api('Buecher/Oeffnen/' + book.id + (book.version ? '?version=' + encodeURIComponent(book.version) : '')).then(r => r.json());
     open.then(o => {
         if (o.Kind === 'epub' || o.Kind === 'html') { window.ePub || library(); fetch(`${base}Buecher/Inhalt/${o.Ticket}/META-INF/container.xml`).catch(() => {}); }
         else if (o.Kind === 'pdf') pdfLibrary();
@@ -25,7 +25,7 @@ const address = (ticket, name) => `${base}Buecher/Inhalt/${ticket}/${name.split(
 
 export async function openReader(book, saved, save, onClose) {
     const settings = { theme: read('buecher_farbe') || 'hell', size: Number(read('buecher_schrift')) || 110, scroll: read('buecher_modus') === 'scrollen' };
-    let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, run = 0;
+    let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, jump = saved && !saved.Position ? saved.Percent : 0, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
     const frame = el('div', { className: 'frame' }, stage);
@@ -110,11 +110,14 @@ export async function openReader(book, saved, save, onClose) {
             let made;
             if (info.Kind === 'epub' || info.Kind === 'html') made = await epub(info, context);
             else {
-                const source = info.Kind === 'pdf' ? await pdf(book) : comic(info);
+                const source = info.Kind === 'pdf' ? await pdf(info) : comic(info);
                 if (stale()) return source.destroy();
                 made = await (settings.scroll ? strip : pages)(source, context);
             }
-            if (stale()) made.destroy(); else engine = made;
+            if (stale()) return made.destroy();
+            engine = made;
+            // Andere Fassung als zuletzt: ungefähr an derselben Stelle weiterlesen.
+            if (jump > 0) { const to = jump; jump = 0; await engine.seek(to); }
         } catch (e) {
             if (stale()) return;
             console.error(e);
@@ -254,11 +257,11 @@ async function paged(book, c, broken) {
     return engine;
 }
 
-async function pdf(book) {
+async function pdf(info) {
     const lib = await pdfLibrary();
     lib.GlobalWorkerOptions.workerSrc = `${base}Buecher/Datei/pdf.worker.min.mjs`;
     // PDF.js holt nur die Abschnitte der Datei, die für die Seite nötig sind.
-    const doc = await lib.getDocument({ url: `${location.origin}${base}Items/${book.id}/File`, httpHeaders: { Authorization: authorization() }, rangeChunkSize: 32768, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
+    const doc = await lib.getDocument({ url: `${location.origin}${base}Buecher/Pdf/${info.Ticket}`, rangeChunkSize: 32768, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
     const outline = [];
     const walk = async (list, depth) => {
         for (const o of list || []) {

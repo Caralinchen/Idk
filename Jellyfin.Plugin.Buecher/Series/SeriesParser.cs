@@ -57,6 +57,12 @@ public static partial class SeriesParser
         return names.Select(n => ParseName(n, folder, known)).FirstOrDefault(r => r is not null);
     }
 
+    /// <summary>True für Ordner wie "Weitere Versionen".</summary>
+    public static bool IsSideFolder(string? name) => name is not null && SideFolderRegex().IsMatch(name);
+
+    /// <summary>Entfernt " - Autor (12345678)" am Ende.</summary>
+    public static string WithoutArchiveEnd(string name) => ArchiveEndRegex().Replace(name, string.Empty);
+
     private static SeriesInfo? ParseName(string raw, string? folder, List<string> authors)
     {
         // Downloads von Archive of Our Own enden auf " - Autor (Nummer)".

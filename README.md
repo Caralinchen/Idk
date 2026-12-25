@@ -49,6 +49,20 @@ Ein Klick auf Abspielen bei einem Buch öffnet ihn direkt. In den Plugin-Einstel
 
 Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die Dateien auf dem Server bleiben unverändert.
 
+## Mehrere Versionen eines Buchs
+
+Gibt es ein Buch in mehreren Fassungen, erscheint auf der Buchseite ein Menü "Version" wie bei Filmen.
+
+```
+Titel/Titel.epub
+Titel/Weitere Versionen/Titel.html
+Titel/Weitere Versionen/Titel (ohne Cover).pdf
+```
+
+- Dateien mit gleichem Namen und anderem Format im selben Ordner zählen auch.
+- Eine `.ignore`-Datei in "Weitere Versionen" stört nicht.
+- Nummerierte Dateien wie `01 - Titel.html` gelten als eigene Teile einer Reihe, nicht als Versionen.
+
 ## HTML-Bücher
 
 - Eine einzelne Datei wie `Autor/Titel.html` ist ein Buch. Titel und Autor kommen aus dem Kopf der Datei.
