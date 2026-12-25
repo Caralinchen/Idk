@@ -45,7 +45,7 @@ Das Buch auf dem Bild ist erfunden.
 
 ## In Jellyfin lesen
 
-Ein Klick auf Abspielen bei einem Buch öffnet ihn direkt. In den Plugin-Einstellungen lässt sich das abschalten. Apps, die nicht die Weboberfläche nutzen, behalten ihren eigenen Reader.
+Ein Klick auf Abspielen bei einem Buch öffnet ihn direkt. In den Plugin-Einstellungen lässt sich das abschalten. Das Recht zum Herunterladen brauchen Benutzer dafür nicht. Apps, die nicht die Weboberfläche nutzen, behalten ihren eigenen Reader.
 
 Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die Dateien auf dem Server bleiben unverändert.
 

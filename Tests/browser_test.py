@@ -1,5 +1,5 @@
 """Öffnet Bücher in der echten Jellyfin-Weboberfläche und prüft, dass dieser Reader erscheint."""
-import json, os, sys, urllib.request
+import json, os, sys, urllib.error, urllib.request
 from playwright.sync_api import sync_playwright
 
 URL = "http://localhost:8096"
@@ -10,9 +10,22 @@ def call(path, body=None, token=None):
     request = urllib.request.Request(f"{URL}/{path}", None if body is None else json.dumps(body).encode(), {"Authorization": auth, "Content-Type": "application/json"})
     return json.loads(urllib.request.urlopen(request).read())
 
-login = call("Users/AuthenticateByName", {"Username": "test", "Pw": "test-nur-ci"})
+# Gelesen wird mit einem Konto, das nicht herunterladen darf.
+admin = call("Users/AuthenticateByName", {"Username": "test", "Pw": "test-nur-ci"})["AccessToken"]
+reader_user = call("Users/New", {"Name": "leser", "Password": "leser-nur-ci"}, admin)
+policy = {**reader_user["Policy"], "EnableContentDownloading": False}
+post = urllib.request.Request(f"{URL}/Users/{reader_user['Id']}/Policy", json.dumps(policy).encode(), {"Authorization": f'MediaBrowser Token="{admin}"', "Content-Type": "application/json"})
+urllib.request.urlopen(post)
+login = call("Users/AuthenticateByName", {"Username": "leser", "Pw": "leser-nur-ci"})
+assert login["User"]["Policy"]["EnableContentDownloading"] is False
+assert not login["User"]["Policy"]["IsAdministrator"]
 token, server = login["AccessToken"], login["ServerId"]
 books = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book", token=token)["Items"]
+try:
+    urllib.request.urlopen(urllib.request.Request(f"{URL}/Items/{books[0]['Id']}/Download", headers={"Authorization": f'MediaBrowser Token="{token}"'}))
+    sys.exit("Herunterladen ist trotzdem erlaubt")
+except urllib.error.HTTPError as e:
+    assert e.code == 403
 wanted = {"Ein erfundenes Testbuch": "Testseite", "Erfundenes Moor": "Grüße", "erste nacht": "Archive of Our Own", "Heftreihe 001": None, "Moorkarte": None}
 
 with sync_playwright() as p:
@@ -28,8 +41,8 @@ with sync_playwright() as p:
     page.wait_for_selector("input[type=password]", state="attached", timeout=60000)
     if not page.locator("#txtManualName").is_visible():
         page.locator(".btnManual").click()
-    page.fill("#txtManualName", "test")
-    page.fill("#txtManualPassword", "test-nur-ci")
+    page.fill("#txtManualName", "leser")
+    page.fill("#txtManualPassword", "leser-nur-ci")
     page.keyboard.press("Enter")
     page.wait_for_function("location.hash.includes('home')", timeout=60000)
     page.wait_for_timeout(4000)
