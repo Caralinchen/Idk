@@ -223,10 +223,11 @@ with sync_playwright() as p:
         phone.wait_for_timeout(3000)
         library = call(f"Users/{login['User']['Id']}/Views", token=token)["Items"][0]["Id"]
         for view, label in ((page, "pc"), (phone, "handy")):
-            for target in (f"#/list?parentId={fan}&serverId={server}", f"#/books?topParentId={library}&collectionType=books"):
+            for target in (f"#/list?parentId={fan}&serverId={server}", f"#/books?topParentId={library}&collectionType=books&tab=1"):
                 view.evaluate("h => { location.hash = h; }", target)
                 view.wait_for_timeout(4000)
-                if "books" in target and not view.locator(".page:not(.hide) .card[data-type=Book]").count():
+                if "books" in target and view.locator(".page:not(.hide) .card[data-type=Book]").count() < 5:
+                    print("Karten", label, "Ansicht ohne Bücher", view.url)
                     continue
                 texts = view.locator(".page:not(.hide) .card[data-type=Book]").evaluate_all("c => c.map(x => [...x.querySelectorAll('.cardText')].map(t => t.textContent.trim()))")
                 pairs = {t[0]: t[1] for t in texts if len(t) > 1}
