@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.11.0.0",
+        "changelog": "- Neue Ordnerregeln: Unterordner eines einzelnen Buchs sind Versionen und erscheinen nicht mehr als Ordner\n- Bei Serien bleibt jeder Band ein eigenes Buch, passende Dateien aus Unterordnern werden Versionen des Bands\n- Gleicher Dateiname in mehreren Formaten ergibt ein Buch mit Versionsmenü\n- \"Weitere Versionen\" ohne Hauptbuch darüber: Die Bücher rücken eine Ebene nach oben\n- Fanfiction-Tags sehen aus wie Autor und Studio in Jellyfin\n- `.ignore`-Dateien sind für Versionsordner nicht mehr nötig",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.11.0.0/buecherregal_1.11.0.0.zip",
+        "checksum": "5e141371893c58127a31680be264d8e1",
+        "timestamp": "2026-12-25T13:07:41Z"
+      },
+      {
         "version": "1.10.0.0",
         "changelog": "- Fanfiction von Archive of Our Own zeigt auf der Buchseite einen Kasten mit Rating, Fandoms, Figuren, Tags und Statistik, bei EPUB, HTML und PDF\n- Ein Klick auf einen Tag zeigt alle Bücher mit diesem Tag",
         "targetAbi": "12.4.0.0",
