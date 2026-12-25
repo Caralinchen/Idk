@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.14.0.0",
+        "changelog": "- Fanfiction bekommt automatisch das Genre \"Fanfiction\". Tags, die bei EPUB doppelt als Genre standen, entfallen dort",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.14.0.0/buecherregal_1.14.0.0.zip",
+        "checksum": "4a76ac353acced80a17ee0eae58daa51",
+        "timestamp": "2026-12-25T17:04:53Z"
+      },
+      {
         "version": "1.13.2.0",
         "changelog": "- Tags mit senkrechtem Strich wie \"Tom Riddle | Voldemort\" werden nicht mehr in zwei Hälften zerlegt",
         "targetAbi": "12.4.0.0",
