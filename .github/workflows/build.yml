@@ -44,12 +44,21 @@ jobs:
           python3 Tests/testbuecher.py dist/buecher
           mkdir -p dist/buecher/Moorkarte && cp dist/rar/karte.pdf dist/buecher/Moorkarte/karte.pdf
           cp dist/rar/karte.pdf "dist/buecher/Fanfiction/Mondweg/Weitere Versionen/Mondweg (ohne Cover).pdf"
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          mkdir -p dist/buecher/Fanfiction/Sternweg
+          python3 - <<'PY'
+          import pathlib
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              page.goto(pathlib.Path("dist/sternweg.html").resolve().as_uri())
+              page.pdf(path="dist/buecher/Fanfiction/Sternweg/Sternweg.pdf", format="A5")
+          PY
           mkdir -p "dist/buecher/Comic/Heftreihe" && cp dist/rar/normal.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 001.cbr" && cp dist/rar/solid.cbr "dist/buecher/Comic/Heftreihe/Heftreihe 002.cbr"
           docker run -d --name jellyfin -p 8096:8096 --user "$(id -u):$(id -g)" --tmpfs /cache:mode=1777 -v "$PWD/dist/config:/config" -v "$PWD/dist/buecher:/buecher:ro" jellyfin/jellyfin:12.4
           python3 Tests/server_test.py
       - name: Test in der Jellyfin-Oberfläche
         run: |
-          pip install -q playwright && playwright install --with-deps chromium > /dev/null
           python3 Tests/browser_test.py
       - name: Bilder vom Browsertest
         if: always()

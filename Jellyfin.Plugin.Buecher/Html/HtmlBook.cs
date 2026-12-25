@@ -205,7 +205,7 @@ public static partial class HtmlBook
         return full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(full) && File.ResolveLinkTarget(full, false) is null ? full : null;
     }
 
-    private static byte[] ReadStart(string path, int length)
+    internal static byte[] ReadStart(string path, int length)
     {
         using var stream = File.OpenRead(path);
         var buffer = new byte[Math.Min(length, stream.Length)];

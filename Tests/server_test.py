@@ -54,7 +54,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 13 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 14 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
@@ -71,6 +71,21 @@ print("CBR gelesen")
 nights = sorted((b.get("SeriesName"), b.get("IndexNumber"), b["Name"], b.get("Overview"), b["People"][0]["Name"]) for b in books if "nacht" in b["Name"])
 assert nights == [("stille naechte", 1, "erste nacht", "Kurz.", "Anonym"), ("stille naechte", 2, "zweite nacht", "Kurz.", "Anonym")], nights
 html = {b["Name"]: b for b in books}
+# Tags aus dem Kasten. Ein Scan ergänzt fehlende Tags und lässt eigene Änderungen stehen.
+full = lambda id: call(f"Users/{login['User']['Id']}/Items/{id}")
+tags = full(html["zweite nacht"]["Id"])["Tags"]
+assert "Luna" in tags and "happy ending <3" in tags and "Deutsch" not in tags, tags
+assert "Slow Burn" in full(html["Mondweg"]["Id"])["Tags"]
+own = full(html["zweite nacht"]["Id"])
+own["Name"], own["Tags"] = "Mein eigener Titel", []
+call(f"Items/{own['Id']}", "POST", own)
+assert full(own["Id"])["Tags"] == []
+call("Library/Refresh", "POST")
+wait("Tags nach dem Scan", lambda: full(own["Id"])["Tags"] or None, 90)
+assert full(own["Id"])["Name"] == "Mein eigener Titel"
+details = call(f"Buecher/Versionen/{html['Mondweg']['Id']}")["Details"]
+assert [d["Label"] for d in details] == ["Rating", "Characters", "Additional Tags", "Language", "Stats"], details
+print("Fanfiction-Tags übernommen")
 assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
 opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")
 assert opened["Kind"] == "html" and "Grüße" in call(f"Buecher/Inhalt/{opened['Ticket']}/einzeln.html").decode("utf-8")

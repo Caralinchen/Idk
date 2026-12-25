@@ -115,6 +115,29 @@ with sync_playwright() as p:
         menu = details()
         assert menu.evaluate("s => s.selectedOptions[0].text") == "HTML"
         print("Versionen gewechselt")
+        # Kasten mit den Tags bei EPUB, HTML und PDF
+        for name, people in (("Mondweg", "Luna, Sol"), ("erste nacht", "Luna"), ("Sternweg", "Luna, Stella"), ("Moorkarte", None)):
+            other = next(b["Id"] for b in books if b["Name"] == name)
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={other}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text=name).first.wait_for(timeout=30000)
+            box = page.locator("#itemDetailPage:not(.hide) .buecherTags")
+            if people is None:
+                page.wait_for_timeout(3000)
+                assert box.count() == 0
+                continue
+            box.wait_for(timeout=15000)
+            rows = box.evaluate("b => Object.fromEntries([...b.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]))")
+            assert rows["Characters:"] == people and rows["Stats:"] == "Words: 1,234 Chapters: 1/1", rows
+            assert rows["Additional Tags:"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Erfundener Tag Nummer 0, ") and rows["Additional Tags:"].endswith("Nummer 11"), rows
+            assert not page.locator("#itemDetailPage:not(.hide) .itemTags").is_visible()
+            page.wait_for_timeout(500)
+            page.screenshot(path=f"dist/bilder/tags-{name}.png", full_page=True)
+            print("Kasten:", name)
+        page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+        page.locator("#itemDetailPage:not(.hide) .buecherTags a", has_text="Slow Burn").click()
+        page.wait_for_function("location.hash.includes('type=tag')")
+        page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
+        print("Tag geöffnet")
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
         print(page.url)

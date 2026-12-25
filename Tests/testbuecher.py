@@ -1,14 +1,19 @@
 """Erzeugt zwei kleine EPUB-Dateien für den Servertest."""
 import pathlib, sys, zipfile
 
-def epub(path, title, author, extra="", language="de"):
+def box(characters, rating="Teen And Up Audiences"):
+    row = lambda label, values: f'<dt>{label}:</dt><dd>' + ", ".join(f'<a href="http://archiveofourown.org/tags/x">{v}</a>' for v in values) + "</dd>"
+    return ('<p>Posted originally on the <a href="http://archiveofourown.org/">Archive of Our Own</a>.</p><dl class="tags">' + row("Rating", [rating]) + row("Characters", characters)
+            + row("Additional Tags", ["Slow Burn", "Hurt/Comfort", "happy ending &lt;3"] + [f"Erfundener Tag Nummer {i}" for i in range(12)]) + "<dt>Language:</dt><dd>Deutsch</dd><dt>Stats:</dt><dd>Words: 1,234 Chapters: 1/1</dd></dl>")
+
+def epub(path, title, author, extra="", language="de", body="<p>Testseite</p>"):
     path = pathlib.Path(sys.argv[1]) / path
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("mimetype", "application/epub+zip")
         z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
         z.writestr("c.opf", f'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="u"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf"><dc:title>{title}</dc:title><dc:creator>{author}</dc:creator><dc:language>{language}</dc:language>{extra}</metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>')
-        z.writestr("a.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>a</title></head><body><p>Testseite</p></body></html>')
+        z.writestr("a.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>a</title></head><body>' + body + '</body></html>')
 
 epub("J. K. Rowling/Band 1/hp1.epub", "Harry Potter und der Stein der Weisen", "J. K. Rowling",
      '<dc:identifier id="u">urn:isbn:9783551551672</dc:identifier><meta property="belongs-to-collection" id="c">Harry Potter</meta><meta refines="#c" property="collection-type">series</meta><meta refines="#c" property="group-position">1</meta>')
@@ -26,10 +31,11 @@ folder = pathlib.Path(sys.argv[1]) / "HTML"
 for number, name in ((1, "erste nacht"), (2, "zweite nacht")):
     path = pathlib.Path(sys.argv[1]) / f"Fanfiction/stille_naechte/Weitere Versionen/0{number} - {name} - Anonym ({53112060 + number}).html"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'<html><body><p><a href="http://archiveofourown.org/">Archive of Our Own</a></p><h1>{name}</h1><div class="byline">by <a rel="author" href="x">Anonym</a></div><p>Summary</p><blockquote class="userstuff"><p>Kurz.</p></blockquote></body></html>', "utf-8")
+    path.write_text(f'<html><body><p><a href="http://archiveofourown.org/">Archive of Our Own</a></p>{box(["Luna"])}<h1>{name}</h1><div class="byline">by <a rel="author" href="x">Anonym</a></div><p>Summary</p><blockquote class="userstuff"><p>Kurz.</p></blockquote></body></html>', "utf-8")
 
-epub("Fanfiction/Mondweg/Mondweg.epub", "Mondweg", "Anonym")
+epub("Fanfiction/Mondweg/Mondweg.epub", "Mondweg", "Anonym", body="<p>Testseite</p>" + box(["Luna", "Sol"]))
 side = pathlib.Path(sys.argv[1]) / "Fanfiction/Mondweg/Weitere Versionen"
 side.mkdir(parents=True, exist_ok=True)
 (side / ".ignore").write_text("")
 (side / "Mondweg.html").write_text("<html><body><h1>Mondweg als HTML</h1>" + "<p>Der Mond stand hell.</p>" * 400 + "</body></html>", "utf-8")
+(pathlib.Path(sys.argv[1]).parent / "sternweg.html").write_text(f'<html><style>dl{{display:grid;grid-template-columns:130px 1fr}}dd{{margin:0}}</style><body><h1>Sternweg</h1>{box(["Luna", "Stella"])}<p>Text</p></body></html>', "utf-8")

@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.Buecher.Reading;
 
-/// <summary>Fassungen eines Buchs und die zuletzt gelesene.</summary>
-public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected);
+/// <summary>Fassungen eines Buchs, die zuletzt gelesene und bei Fanfiction der Kasten mit den Tags.</summary>
+public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected, IReadOnlyList<Fanfiction.FanfictionDetail> Details);
 
 /// <summary>Neuer Lesestand.</summary>
 public sealed class ProgressUpdate
@@ -108,7 +108,8 @@ public class BuecherController : ControllerBase
         }
 
         var last = _store.Get(user).GetValueOrDefault(itemId.ToString("N"))?.Version;
-        return new VersionList(versions, versions.Any(v => v.Id == last) ? last! : string.Empty);
+        return new VersionList(versions, versions.Any(v => v.Id == last) ? last! : string.Empty,
+            versions.Select(v => Fanfiction.FanfictionInfo.Read(v.Path)).FirstOrDefault(d => d.Count > 0) ?? []);
     }
 
     /// <summary>Liefert Abschnitte eines PDFs. Das Ticket ersetzt die Anmeldung.</summary>

@@ -63,6 +63,14 @@ Titel/Weitere Versionen/Titel (ohne Cover).pdf
 - Eine `.ignore`-Datei in "Weitere Versionen" stört nicht.
 - Nummerierte Dateien wie `01 - Titel.html` gelten als eigene Teile einer Reihe, nicht als Versionen.
 
+## Tags bei Fanfiction
+
+Downloads von Archive of Our Own zeigen auf der Buchseite denselben gegliederten Kasten wie in der Datei: Rating, Warnungen, Fandoms, Beziehungen, Figuren, Tags, Sprache und Statistik.
+
+- Das geht bei EPUB, HTML und PDF. Es wird nur die eigene Datei gelesen, nichts aus dem Internet.
+- Bei EPUB und HTML übernimmt der nächste Scan die Tags nach Jellyfin. Danach führt ein Klick auf einen Tag zu allen Büchern mit diesem Tag.
+- Schon vorhandene Tags bleiben unverändert.
+
 ## HTML-Bücher
 
 - Eine einzelne Datei wie `Autor/Titel.html` ist ein Buch. Titel und Autor kommen aus dem Kopf der Datei.

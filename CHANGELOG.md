@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.10.0.0
+- Fanfiction von Archive of Our Own zeigt auf der Buchseite einen Kasten mit Rating, Fandoms, Figuren, Tags und Statistik, bei EPUB, HTML und PDF
+- Ein Klick auf einen Tag zeigt alle Bücher mit diesem Tag
+
 ## 1.9.0.0
 - Versionsmenü auf der Buchseite wie bei Filmen, zum Beispiel EPUB, HTML und PDF aus dem Ordner "Weitere Versionen"
 - Beim Wechsel der Version geht es ungefähr an derselben Stelle weiter
