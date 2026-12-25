@@ -50,18 +50,37 @@ public static partial class FanfictionInfo
     /// <summary>Alle Werte, die als Tags in Jellyfin taugen, also ohne die Statistik.</summary>
     public static string[] Tags(IReadOnlyList<FanfictionDetail> details)
         => details.Where(d => !IsLabel(d, "Stats")).SelectMany(d => d.Values.Select(v => IsLabel(d, "Series") ? PartRegex().Replace(v, string.Empty) : v))
-            .Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Select(Clean).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
-    /// Tags, die beim Buch noch fehlen. Hat jemand Tags entfernt oder eigene statt dieser eingetragen, bleibt alles, wie es ist.
+    /// Ergänzt fehlende Tags und liefert die neue Liste, oder null, wenn nichts zu tun ist.
+    /// Hat jemand Tags entfernt oder eigene statt dieser eingetragen, bleibt alles, wie es ist.
     /// </summary>
-    public static string[] Missing(IReadOnlyList<FanfictionDetail> details, IReadOnlyCollection<string> existing)
+    public static string[]? Update(IReadOnlyList<FanfictionDetail> details, IReadOnlyCollection<string> existing)
     {
+        var all = Tags(details);
+        var has = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Vor 1.13.2 hat Jellyfin "Tom Riddle | Voldemort" beim Speichern in "Tom Riddle " und " Voldemort" zerlegt.
+        var split = details.SelectMany(d => d.Values).Where(v => v.Contains('|', StringComparison.Ordinal) && !has.Contains(Clean(v)))
+            .Select(v => (Tag: Clean(v), Parts: v.Split('|'))).Where(v => v.Parts.All(p => existing.Contains(p) || p.Length == 0)).ToList();
+        has.UnionWith(split.Select(v => v.Tag));
+
         // Sprache, Serie und Sammlung kamen später dazu und werden bei älteren Büchern ergänzt.
         var first = Tags(details.Where(d => !IsLabel(d, "Language") && !IsLabel(d, "Series") && !IsLabel(d, "Collection")).ToList());
-        return existing.Count > 0 && (first.Length == 0 || first.Except(existing, StringComparer.OrdinalIgnoreCase).Any())
-            ? [] : Tags(details).Except(existing, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (all.Length == 0 || (existing.Count > 0 && (first.Length == 0 || first.Any(t => !has.Contains(t)))))
+        {
+            return null;
+        }
+
+        var parts = split.SelectMany(v => v.Parts).Except(all, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        var kept = existing.Where(t => !parts.Contains(t)).ToList();
+        var result = kept.Concat(all.Except(kept, StringComparer.OrdinalIgnoreCase)).ToArray();
+        return result.SequenceEqual(existing) ? null : result;
     }
+
+    // Jellyfin speichert Tags mit "|" als Trenner, deshalb steht im Tag ein sehr ähnliches Zeichen.
+    private static string Clean(string tag) => tag.Replace('|', '\u00A6');
 
     private static bool IsLabel(FanfictionDetail detail, string label) => detail.Label.StartsWith(label, StringComparison.OrdinalIgnoreCase);
 

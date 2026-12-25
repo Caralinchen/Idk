@@ -128,7 +128,7 @@ with sync_playwright() as p:
             box.first.wait_for(timeout=15000)
             rows = box.evaluate_all("b => Object.fromEntries(b.map(t => [t.dataset.angabe, t.querySelector('.detailsGroupItem > div').textContent]))")
             assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1", rows
-            assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
+            assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Tom | Vol, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
             assert rows["Series"] == "Nachtreihe (Part 2)", rows
             if name != "Sternweg":
                 linked = box.evaluate_all("b => b.filter(t => t.querySelector('a[href]')).map(t => t.dataset.angabe)")
@@ -147,6 +147,10 @@ with sync_playwright() as p:
         print("Tag geöffnet")
         page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
         page.locator("#itemDetailPage:not(.hide) .buecherTags[data-angabe=Series] a").first.click()
+        page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
+        page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+        page.locator("#itemDetailPage:not(.hide) .buecherTags a", has_text="Tom | Vol").first.click()
+        page.wait_for_function("location.hash.includes('Vol')")
         page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
         print("Serie geöffnet")
         # Bevorzugte Ansicht: über die echte Einstellungsseite speichern, dann im Reader prüfen

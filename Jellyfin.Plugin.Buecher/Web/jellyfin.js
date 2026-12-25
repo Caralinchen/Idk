@@ -89,7 +89,7 @@ function tagRows(page, item, details, current) {
             const part = document.createElement('span'), link = document.createElement('a');
             // Bei "Part 1 of Serie" führt der Name der Serie zu allen Teilen.
             const [, number, series] = d.Label === 'Series' && value.match(/^Part (\d+) of (.+)$/) || [];
-            const href = d.Label !== 'Stats' && links.get((series || value).toLowerCase());
+            const href = d.Label !== 'Stats' && links.get((series || value).replaceAll('|', '\u00A6').toLowerCase());
             if (i) part.append(', ');
             link.className = 'emby-button button-link';
             link.style.color = 'inherit';

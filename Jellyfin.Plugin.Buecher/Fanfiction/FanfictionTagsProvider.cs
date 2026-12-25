@@ -16,21 +16,20 @@ public class FanfictionTagsProvider : ICustomMetadataProvider<Book>, IHasItemCha
     public int Order => 101;
 
     // Bücher aus der Zeit vor dieser Funktion bekommen ihre Tags beim nächsten Scan.
-    public bool HasChanged(BaseItem item, IDirectoryService directoryService) => item is Book && Missing(item).Length > 0;
+    public bool HasChanged(BaseItem item, IDirectoryService directoryService) => item is Book && Updated(item) is not null;
 
     public Task<ItemUpdateType> FetchAsync(Book item, MetadataRefreshOptions options, CancellationToken cancellationToken)
     {
-        var tags = Missing(item);
-        if (tags.Length == 0)
+        if (Updated(item) is not { } tags)
         {
             return Task.FromResult(ItemUpdateType.None);
         }
 
-        item.Tags = [.. item.Tags, .. tags];
+        item.Tags = tags;
         return Task.FromResult(ItemUpdateType.MetadataEdit);
     }
 
-    private static string[] Missing(BaseItem item)
+    private static string[]? Updated(BaseItem item)
         => string.IsNullOrEmpty(item.Path) || item.IsLocked || item.LockedFields.Contains(MetadataField.Tags)
-            ? [] : FanfictionInfo.Missing(FanfictionInfo.Read(item.Path), item.Tags);
+            ? null : FanfictionInfo.Update(FanfictionInfo.Read(item.Path), item.Tags);
 }

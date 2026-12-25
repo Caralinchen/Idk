@@ -74,7 +74,7 @@ html = {b["Name"]: b for b in books}
 # Tags aus dem Kasten. Ein Scan ergänzt fehlende Tags und lässt eigene Änderungen stehen.
 full = lambda id: call(f"Users/{login['User']['Id']}/Items/{id}")
 tags = full(html["zweite nacht"]["Id"])["Tags"]
-assert "Luna" in tags and "happy ending <3" in tags and {"Deutsch", "Nachtreihe", "Sammelband"} <= set(tags), tags
+assert "Luna" in tags and "happy ending <3" in tags and "Tom ¦ Vol" in tags and {"Deutsch", "Nachtreihe", "Sammelband"} <= set(tags), tags
 assert "Slow Burn" in full(html["Mondweg"]["Id"])["Tags"]
 own = full(html["zweite nacht"]["Id"])
 own["Name"], own["Tags"] = "Mein eigener Titel", []
@@ -85,12 +85,13 @@ wait("Tags nach dem Scan", lambda: full(own["Id"])["Tags"] or None, 90)
 assert full(own["Id"])["Name"] == "Mein eigener Titel"
 # Bücher mit den Tags der Vorversion bekommen Sprache, Serie und Sammlung dazu.
 own = full(own["Id"])
-own["Tags"] = [t for t in own["Tags"] if t not in ("Deutsch", "Nachtreihe", "Sammelband")] + ["Mein Tag"]
+own["Tags"] = [t for t in own["Tags"] if t not in ("Deutsch", "Nachtreihe", "Sammelband", "Tom ¦ Vol")] + ["Mein Tag", "Tom | Vol"]
 call(f"Items/{own['Id']}", "POST", own)
 call("Library/Refresh", "POST")
-wait("ergänzte Tags", lambda: {"Deutsch", "Nachtreihe", "Sammelband", "Mein Tag"} <= set(full(own["Id"])["Tags"]) or None, 90)
+wait("ergänzte Tags", lambda: {"Deutsch", "Nachtreihe", "Sammelband", "Mein Tag", "Tom ¦ Vol"} <= set(full(own["Id"])["Tags"]) or None, 90)
 details = call(f"Buecher/Versionen/{html['Mondweg']['Id']}")["Details"]
 assert [d["Label"] for d in details] == ["Rating", "Characters", "Additional Tags", "Language", "Series", "Collections", "Stats"], details
+assert not {"Tom ", " Vol", "Tom", "Vol"} & set(full(own["Id"])["Tags"]), full(own["Id"])["Tags"]
 print("Fanfiction-Tags übernommen")
 # Ordnerregeln, auch nach dem zweiten Scan
 time.sleep(5)

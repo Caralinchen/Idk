@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.2.0
+- Tags mit senkrechtem Strich wie "Tom Riddle | Voldemort" werden nicht mehr in zwei Hälften zerlegt
+
 ## 1.13.1.0
 - Buchseite und Scan sind bei Ordnern mit vielen HTML-Büchern viel schneller
 

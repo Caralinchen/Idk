@@ -4,7 +4,7 @@ import pathlib, sys, zipfile
 def box(characters, rating="Teen And Up Audiences"):
     row = lambda label, values: f'<dt>{label}:</dt><dd>' + ", ".join(f'<a href="http://archiveofourown.org/tags/x">{v}</a>' for v in values) + "</dd>"
     return ('<p>Posted originally on the <a href="http://archiveofourown.org/">Archive of Our Own</a>.</p><dl class="tags">' + row("Rating", [rating]) + row("Characters", characters)
-            + row("Additional Tags", ["Slow Burn", "Hurt/Comfort", "happy ending &lt;3"] + [f"Erfundener Tag Nummer {i}" for i in range(12)]) + "<dt>Language:</dt><dd>Deutsch</dd><dt>Series:</dt><dd>Part 2 of <a href='x'>Nachtreihe</a></dd><dt>Collections:</dt><dd><a href='x'>Sammelband</a></dd><dt>Stats:</dt><dd>Words: 1,234 Chapters: 1/1</dd></dl>")
+            + row("Additional Tags", ["Slow Burn", "Hurt/Comfort", "happy ending &lt;3", "Tom | Vol"] + [f"Erfundener Tag Nummer {i}" for i in range(12)]) + "<dt>Language:</dt><dd>Deutsch</dd><dt>Series:</dt><dd>Part 2 of <a href='x'>Nachtreihe</a></dd><dt>Collections:</dt><dd><a href='x'>Sammelband</a></dd><dt>Stats:</dt><dd>Words: 1,234 Chapters: 1/1</dd></dl>")
 
 def epub(path, title, author, extra="", language="de", body="<p>Testseite</p>"):
     path = pathlib.Path(sys.argv[1]) / path
