@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.8.1.0",
+        "changelog": "- Behoben: Der Reader fehlte, wenn der Browser noch eine alte config.json von Jellyfin gespeichert hatte",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.8.1.0/buecherregal_1.8.1.0.zip",
+        "checksum": "be5597e553f7461b7f8aed233e08c137",
+        "timestamp": "2026-12-25T01:51:09Z"
+      },
+      {
         "version": "1.8.0.0",
         "changelog": "- Die eigene Bücherseite unter /Buecher ist entfernt, gelesen wird direkt in Jellyfin\n- Angefangene Bücher stehen in Jellyfin unter \"Weiterlesen\"\n- \"Von vorn beginnen\" funktioniert",
         "targetAbi": "12.4.0.0",
