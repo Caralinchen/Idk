@@ -13,6 +13,8 @@ public sealed record FanfictionDetail(string Label, IReadOnlyList<string> Values
 /// <summary>Liest den Kasten mit Rating, Fandom, Figuren und Tags aus EPUB und HTML. PDFs liest die Weboberfläche mit PDF.js.</summary>
 public static partial class FanfictionInfo
 {
+    public const string Genre = "Fanfiction";
+
     private static readonly ConcurrentDictionary<string, (DateTime Changed, IReadOnlyList<FanfictionDetail> Details)> _cache = new(StringComparer.Ordinal);
 
     /// <summary>Liefert die Zeilen in der Reihenfolge der Datei, bei anderen Büchern eine leere Liste.</summary>
@@ -79,6 +81,29 @@ public static partial class FanfictionInfo
         return result.SequenceEqual(existing) ? null : result;
     }
 
+    /// <summary>True, wenn die Datei von Archive of Our Own stammt oder in einem Ordner "Fanfiction" liegt.</summary>
+    public static bool IsFanfiction(string path, IReadOnlyList<FanfictionDetail> details)
+        => details.Count > 0 || (Path.GetDirectoryName(path) ?? string.Empty).Split('/', '\\').Any(f => FolderRegex().IsMatch(f));
+
+    /// <summary>
+    /// Setzt das Genre "Fanfiction". Bei EPUB trägt Jellyfin jeden Tag auch als Genre ein, diese doppelten entfallen.
+    /// Eigene Genres bleiben. Liefert null, wenn nichts zu tun ist.
+    /// </summary>
+    public static string[]? Genres(IReadOnlyList<FanfictionDetail> details, IReadOnlyCollection<string> genres, IReadOnlyCollection<string> tags)
+    {
+        var twice = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (details.Count > 0)
+        {
+            twice.Add("Fanworks");
+            twice.UnionWith(tags);
+            twice.UnionWith(details.SelectMany(d => d.Values).Where(v => v.Contains('|', StringComparison.Ordinal) && tags.Contains(Clean(v), StringComparer.OrdinalIgnoreCase))
+                .SelectMany(v => v.Split('|').SelectMany(p => new[] { p, p.Trim() }).Append(v)));
+        }
+
+        var result = genres.Where(g => !twice.Contains(g)).Prepend(Genre).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return result.Length == genres.Count && result.All(g => genres.Contains(g, StringComparer.OrdinalIgnoreCase)) ? null : result;
+    }
+
     // Jellyfin speichert Tags mit "|" als Trenner, deshalb steht im Tag ein sehr ähnliches Zeichen.
     private static string Clean(string tag) => tag.Replace('|', '\u00A6');
 
@@ -141,6 +166,9 @@ public static partial class FanfictionInfo
 
     [GeneratedRegex("^Part [0-9]+ of ")]
     private static partial Regex PartRegex();
+
+    [GeneratedRegex("^fan[ _-]?fictions?$", RegexOptions.IgnoreCase)]
+    private static partial Regex FolderRegex();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();

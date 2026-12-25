@@ -92,6 +92,8 @@ wait("ergänzte Tags", lambda: {"Deutsch", "Nachtreihe", "Sammelband", "Mein Tag
 details = call(f"Buecher/Versionen/{html['Mondweg']['Id']}")["Details"]
 assert [d["Label"] for d in details] == ["Rating", "Characters", "Additional Tags", "Language", "Series", "Collections", "Stats"], details
 assert not {"Tom ", " Vol", "Tom", "Vol"} & set(full(own["Id"])["Tags"]), full(own["Id"])["Tags"]
+genres = {n: sorted(full(html[n]["Id"])["Genres"]) for n in ("erste nacht", "Mondweg", "Sternweg", "Moorkarte")}
+assert genres == {"erste nacht": ["Fanfiction"], "Mondweg": ["Fanfiction", "Mein Genre"], "Sternweg": ["Fanfiction"], "Moorkarte": []}, genres
 print("Fanfiction-Tags übernommen")
 # Ordnerregeln, auch nach dem zweiten Scan
 time.sleep(5)

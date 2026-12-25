@@ -77,6 +77,7 @@ Downloads von Archive of Our Own zeigen auf der Buchseite ihre Angaben als eigen
 
 - Das geht bei EPUB, HTML und PDF. Es wird nur die eigene Datei gelesen, nichts aus dem Internet.
 - Bei EPUB und HTML übernimmt der nächste Scan die Tags nach Jellyfin. Danach führt ein Klick auf einen Tag zu allen Büchern mit diesem Tag.
+- Jede Fanfiction bekommt das Genre "Fanfiction". Erkannt wird sie an den Angaben von Archive of Our Own oder an einem Ordner namens "Fanfiction".
 - Schon vorhandene Tags bleiben unverändert.
 
 ## HTML-Bücher

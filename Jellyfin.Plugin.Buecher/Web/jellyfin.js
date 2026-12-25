@@ -20,7 +20,7 @@ document.addEventListener('viewshow', async e => {
     const page = e.target;
     if (page?.id !== 'itemDetailPage') return;
     page.querySelectorAll('.buecherVersionen, .buecherTags').forEach(x => x.remove());
-    page.classList.remove('buecherMitTags');
+    page.classList.remove('buecherMitTags', 'buecherGenresDoppelt');
     page.buecherWaechter?.disconnect();
     const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
     if (!id || !api?.getCurrentUserId()) return;
@@ -68,7 +68,7 @@ function tagRows(page, item, details, current) {
         const style = document.createElement('style');
         style.id = 'buecherTagsStil';
         // Jellyfins ungeordnete Genres und Tags wären hier doppelt.
-        style.textContent = '.buecherMitTags .itemTags,.buecherMitTags .itemDetailsGroup>div:not(.buecherTags):has(a[href*="genreId="]){display:none!important}';
+        style.textContent = '.buecherMitTags .itemTags,.buecherGenresDoppelt .itemDetailsGroup>div:not(.buecherTags):has(a[href*="genreId="]){display:none!important}';
         document.head.append(style);
     }
     const de = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('de');
@@ -112,6 +112,9 @@ function tagRows(page, item, details, current) {
     };
     const watcher = page.buecherWaechter = new MutationObserver(place);
     page.classList.add('buecherMitTags');
+    // Vor dem ersten Scan stehen bei EPUB alle Tags noch einmal als Genres da.
+    const all = new Set(details.flatMap(d => d.Values.map(v => v.toLowerCase())));
+    page.classList.toggle('buecherGenresDoppelt', (item.GenreItems || []).some(g => all.has(g.Name.toLowerCase())));
     target.append(...rows);
     watcher.observe(target, { childList: true });
 }

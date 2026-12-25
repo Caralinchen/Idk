@@ -137,6 +137,7 @@ with sync_playwright() as p:
             assert box.count() == len(rows)
             assert page.locator("#itemDetailPage:not(.hide) .itemDetailsGroup > .buecherTags").count() == len(rows)
             assert not page.locator("#itemDetailPage:not(.hide) .itemTags").is_visible()
+            assert page.locator("#itemDetailPage:not(.hide) .itemDetailsGroup a[href*=genreId]", has_text="Fanfiction").is_visible()
             page.wait_for_timeout(500)
             page.screenshot(path=f"dist/bilder/tags-{name}.png", full_page=True)
             print("Kasten:", name)

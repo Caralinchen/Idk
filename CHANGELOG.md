@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.14.0.0
+- Fanfiction bekommt automatisch das Genre "Fanfiction". Tags, die bei EPUB doppelt als Genre standen, entfallen dort
+
 ## 1.13.2.0
 - Tags mit senkrechtem Strich wie "Tom Riddle | Voldemort" werden nicht mehr in zwei Hälften zerlegt
 
