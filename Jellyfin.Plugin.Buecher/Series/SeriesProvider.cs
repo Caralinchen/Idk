@@ -10,8 +10,6 @@ namespace Jellyfin.Plugin.Buecher.Series;
 /// <summary>Trägt nach allen anderen Quellen Reihe, Band und Sortiertitel ein.</summary>
 public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
 {
-    private static readonly string[] _extensions = [".azw", ".azw3", ".cb7", ".cbr", ".cbt", ".cbz", ".epub", ".mobi", ".pdf", ".html", ".htm"];
-
     private readonly ILibraryManager _libraryManager;
 
     public SeriesProvider(ILibraryManager libraryManager)
@@ -97,16 +95,5 @@ public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
     // True bei Ordner/Buch.epub, also ohne weitere Ebene für eine Reihe.
     private static bool IsTopFolder(string relative) => relative.Split('/', '\\').Length == 2;
 
-    private static bool HasOneBook(string folder)
-    {
-        try
-        {
-            return Directory.EnumerateFiles(folder)
-                .Count(f => _extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) == 1;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+    private static bool HasOneBook(string folder) => Reading.BookFolder.Read(folder).Books.Count == 1;
 }

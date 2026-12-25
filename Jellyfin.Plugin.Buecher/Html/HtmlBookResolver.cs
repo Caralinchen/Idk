@@ -14,14 +14,12 @@ public class HtmlBookResolver : ItemResolver<Book>
 
     /// <summary>Entscheidet, ob eine Datei ein eigenes Buch ist. Kapitel und gespeicherte Beigaben sind es nicht.</summary>
     public static bool IsBook(string path)
+        => IsPage(path) && !Reading.BookFolder.IsVersion(path);
+
+    /// <summary>Wie <see cref="IsBook"/>, aber Fassungen eines anderen Buchs zählen mit.</summary>
+    public static bool IsPage(string path)
     {
         if (!HtmlBook.IsHtml(path) || Path.GetExtension(path).Equals(".xhtml", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        // Fassungen eines anderen Buchs erscheinen dort im Versionsmenü.
-        if (Reading.BookVersions.IsSideVersion(path))
         {
             return false;
         }

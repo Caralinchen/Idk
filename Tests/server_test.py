@@ -54,7 +54,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 14 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 20 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
@@ -86,6 +86,15 @@ assert full(own["Id"])["Name"] == "Mein eigener Titel"
 details = call(f"Buecher/Versionen/{html['Mondweg']['Id']}")["Details"]
 assert [d["Label"] for d in details] == ["Rating", "Characters", "Additional Tags", "Language", "Stats"], details
 print("Fanfiction-Tags übernommen")
+# Ordnerregeln, auch nach dem zweiten Scan
+time.sleep(5)
+again = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book")["Items"]
+assert {b["Id"] for b in again} == {b["Id"] for b in books}, [b["Name"] for b in again]
+folders = [f["Name"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder")["Items"]]
+assert not {"Weitere Versionen", "PDF", "Extras", "Einzelstern", "Zwei Formate", "Nurhtml"} & set(folders) and {"stille_naechte", "Meine Serie"} <= set(folders), folders
+menu = lambda text: next([v["Name"] for v in call(f"Buecher/Versionen/{b['Id']}")["Versions"]] for b in books if text in b["Name"])
+assert [menu(n) for n in ("Anfang", "Ende", "Bonus", "Einzelstern", "Zwei Formate", "Nurhtml", "erste nacht")] == [["EPUB", "PDF"], ["EPUB"], ["EPUB"], ["HTML"], ["EPUB", "HTML", "PDF"], ["HTML", "PDF"], ["HTML"]]
+print("Ordnerregeln stimmen", folders)
 assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
 opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")
 assert opened["Kind"] == "html" and "Grüße" in call(f"Buecher/Inhalt/{opened['Ticket']}/einzeln.html").decode("utf-8")

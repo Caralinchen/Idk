@@ -125,16 +125,19 @@ with sync_playwright() as p:
                 page.wait_for_timeout(3000)
                 assert box.count() == 0
                 continue
-            box.wait_for(timeout=15000)
-            rows = box.evaluate("b => Object.fromEntries([...b.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]))")
-            assert rows["Characters:"] == people and rows["Stats:"] == "Words: 1,234 Chapters: 1/1", rows
-            assert rows["Additional Tags:"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Erfundener Tag Nummer 0, ") and rows["Additional Tags:"].endswith("Nummer 11"), rows
+            box.first.wait_for(timeout=15000)
+            rows = box.evaluate_all("b => Object.fromEntries(b.map(t => [t.dataset.angabe, t.querySelector('.detailsGroupItem > div').textContent]))")
+            assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1", rows
+            assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
+            page.wait_for_timeout(1500)
+            assert box.count() == len(rows)
+            assert page.locator("#itemDetailPage:not(.hide) .itemDetailsGroup > .buecherTags").count() == len(rows)
             assert not page.locator("#itemDetailPage:not(.hide) .itemTags").is_visible()
             page.wait_for_timeout(500)
             page.screenshot(path=f"dist/bilder/tags-{name}.png", full_page=True)
             print("Kasten:", name)
         page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
-        page.locator("#itemDetailPage:not(.hide) .buecherTags a", has_text="Slow Burn").click()
+        page.locator("#itemDetailPage:not(.hide) .buecherTags a", has_text="Slow Burn").first.click()
         page.wait_for_function("location.hash.includes('type=tag')")
         page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
         print("Tag geöffnet")

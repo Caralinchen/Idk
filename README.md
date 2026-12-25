@@ -59,13 +59,16 @@ Titel/Weitere Versionen/Titel.html
 Titel/Weitere Versionen/Titel (ohne Cover).pdf
 ```
 
-- Dateien mit gleichem Namen und anderem Format im selben Ordner zählen auch.
-- Eine `.ignore`-Datei in "Weitere Versionen" stört nicht.
-- Nummerierte Dateien wie `01 - Titel.html` gelten als eigene Teile einer Reihe, nicht als Versionen.
+- **Genau ein Buch im Ordner:** Alles in den Unterordnern sind Versionen davon. Die Unterordner erscheinen nicht in Jellyfin.
+- **Mehrere Bücher im Ordner (Serie):** Jeder Band bleibt ein eigenes Buch. Eine Datei im Unterordner wird nur zur Version, wenn Titel oder Bandnummer passt.
+- **Kein Buch im Ordner:** Er bleibt ein normaler Ordner. Ein Zwischenordner wie "Weitere Versionen" wird übersprungen.
+- Gleicher Name und anderes Format im selben Ordner zählt auch als Version.
+- Nummerierte Dateien wie `01 - Titel.html` sind Teile einer Serie. Im Zweifel bleibt eine Datei ein eigenes Buch.
+- Eine `.ignore`-Datei blendet einen Ordner in Jellyfin aus. Liegt ein Buch nur dort, ist es unsichtbar, also dann löschen und neu scannen.
 
 ## Tags bei Fanfiction
 
-Downloads von Archive of Our Own zeigen auf der Buchseite denselben gegliederten Kasten wie in der Datei: Rating, Warnungen, Fandoms, Beziehungen, Figuren, Tags, Sprache und Statistik.
+Downloads von Archive of Our Own zeigen auf der Buchseite ihre Angaben als eigene Zeilen unter Autor und Studio: Rating, Warnungen, Fandoms, Beziehungen, Figuren, Tags, Sprache und Statistik.
 
 - Das geht bei EPUB, HTML und PDF. Es wird nur die eigene Datei gelesen, nichts aus dem Internet.
 - Bei EPUB und HTML übernimmt der nächste Scan die Tags nach Jellyfin. Danach führt ein Klick auf einen Tag zu allen Büchern mit diesem Tag.

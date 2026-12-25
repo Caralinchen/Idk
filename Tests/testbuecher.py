@@ -39,3 +39,15 @@ side.mkdir(parents=True, exist_ok=True)
 (side / ".ignore").write_text("")
 (side / "Mondweg.html").write_text("<html><body><h1>Mondweg als HTML</h1>" + "<p>Der Mond stand hell.</p>" * 400 + "</body></html>", "utf-8")
 (pathlib.Path(sys.argv[1]).parent / "sternweg.html").write_text(f'<html><style>dl{{display:grid;grid-template-columns:130px 1fr}}dd{{margin:0}}</style><body><h1>Sternweg</h1>{box(["Luna", "Stella"])}<p>Text</p></body></html>', "utf-8")
+
+# Ordnerregeln: Einzelbuch nur in "Weitere Versionen", Serie mit Versionen, zwei Formate nebeneinander, HTML als Hauptdatei
+base = pathlib.Path(sys.argv[1])
+def page(path, text="Text"):
+    (base / path).parent.mkdir(parents=True, exist_ok=True)
+    (base / path).write_text(f"<html><body><h1>{text}</h1><p>{text}</p></body></html>", "utf-8")
+page("Fanfiction/Einzelstern/Weitere Versionen/Einzelstern - Anonym (53112070).html")
+for path, title in (("01 - Anfang", "Anfang"), ("02 - Ende", "Ende"), ("Extras/Bonus", "Bonus")):
+    epub(f"Reihen/Meine Serie/{path}.epub", title, "Testautorin")
+epub("Reihen/Zwei Formate/Zwei Formate.epub", "Zwei Formate", "Testautorin")
+page("Reihen/Zwei Formate/Zwei Formate.html")
+page("Reihen/Nurhtml/Nurhtml.html")

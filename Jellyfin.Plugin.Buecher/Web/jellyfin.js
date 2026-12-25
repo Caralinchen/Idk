@@ -21,6 +21,7 @@ document.addEventListener('viewshow', async e => {
     if (page?.id !== 'itemDetailPage') return;
     page.querySelectorAll('.buecherVersionen, .buecherTags').forEach(x => x.remove());
     page.classList.remove('buecherMitTags');
+    page.buecherWaechter?.disconnect();
     const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
     if (!id || !api?.getCurrentUserId()) return;
     const mark = page.buecherAnfrage = {}, current = () => page.buecherAnfrage === mark;
@@ -33,7 +34,7 @@ document.addEventListener('viewshow', async e => {
         let details = list.Details;
         const pdf = list.Versions.find(v => v.Name.startsWith('PDF'));
         if (!details.length && pdf) details = await pdfDetails(api, id, pdf.Id);
-        if (current() && details.length) tagBox(page, item, details);
+        if (current() && details.length) tagRows(page, item, details, current);
     } catch (error) {
         console.warn('Bücherregal: Angaben nicht geladen', error);
     }
@@ -53,41 +54,68 @@ function versionMenu(page, id, list) {
     select.addEventListener('change', () => chosen.set(id, select.value));
 }
 
-// Kasten mit den Tags, gegliedert wie bei Archive of Our Own. Er ersetzt Jellyfins ungeordnete Genres und Tags.
-function tagBox(page, item, details) {
+const german = {
+    Rating: 'Einstufung', 'Archive Warning': 'Warnung', 'Archive Warnings': 'Warnungen', Category: 'Kategorie', Categories: 'Kategorien', Fandom: 'Fandom', Fandoms: 'Fandoms',
+    Relationship: 'Beziehung', Relationships: 'Beziehungen', Character: 'Figur', Characters: 'Figuren', 'Additional Tags': 'Tags', Language: 'Sprache', Series: 'Serie',
+    Collection: 'Sammlung', Collections: 'Sammlungen', Stats: 'Umfang'
+};
+const germanStats = { Published: 'Veröffentlicht', Completed: 'Abgeschlossen', Updated: 'Aktualisiert', Words: 'Wörter', Chapters: 'Kapitel' };
+
+// Die Angaben von Archive of Our Own als weitere Zeilen unter Autor und Studio.
+// Aufbau und Klassen sind die von Jellyfin, damit jedes Design sie genauso gestaltet.
+function tagRows(page, item, details, current) {
     if (!document.getElementById('buecherTagsStil')) {
         const style = document.createElement('style');
         style.id = 'buecherTagsStil';
-        style.textContent = '.buecherTags{box-sizing:border-box;max-width:44em;margin:1.5em 0;padding:1em 1.2em;border:1px solid rgba(128,128,128,.55);line-height:1.45}'
-            + '.buecherTags dl{display:grid;grid-template-columns:minmax(6.5em,auto) minmax(0,1fr);gap:.3em 1.4em;margin:0}'
-            + '.buecherTags dt,.buecherTags dd{margin:0;overflow-wrap:anywhere}.buecherTags dt{overflow-wrap:normal}'
-            + '.buecherTags a{color:inherit;text-decoration:underline;text-underline-offset:.15em}'
-            + '@media (max-width:40em){.buecherTags{padding:.9em}.buecherTags dl{grid-template-columns:7em minmax(0,1fr);column-gap:.8em}}'
-            + '.buecherMitTags .itemTags,.buecherMitTags .itemDetailsGroup>div:last-child:not(:first-child){display:none!important}';
+        // Jellyfins ungeordnete Genres und Tags wären hier doppelt.
+        style.textContent = '.buecherMitTags .itemTags,.buecherMitTags .itemDetailsGroup>div:not(.buecherTags):has(a[href*="genreId="]){display:none!important}';
         document.head.append(style);
     }
-    const box = document.createElement('div'), table = document.createElement('dl');
-    box.className = 'buecherTags';
-    // Tags, die Jellyfin kennt, führen zur Liste aller Bücher mit diesem Tag.
-    const known = new Map((item.Tags || []).map(t => [t.toLowerCase(), t]));
-    for (const d of details) {
-        const label = document.createElement('dt'), values = document.createElement('dd');
-        label.textContent = d.Label + ':';
+    const de = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('de');
+    const server = '&serverId=' + encodeURIComponent(item.ServerId);
+    // Ein Klick führt zu allen Büchern mit diesem Tag. Vor dem ersten Scan gibt es bei EPUB nur Genres.
+    const links = new Map((item.GenreItems || []).map(g => [g.Name.toLowerCase(), '#/list?genreId=' + g.Id + server]));
+    for (const t of item.Tags || []) links.set(t.toLowerCase(), '#/list?type=tag&tag=' + encodeURIComponent(t) + server);
+    const rows = details.map(d => {
+        const row = document.createElement('div'), group = document.createElement('div'), label = document.createElement('p'), values = document.createElement('div');
+        row.className = 'buecherTags';
+        row.dataset.angabe = d.Label;
+        group.className = 'detailsGroupItem MuiBox-root';
+        label.className = 'MuiTypography-root MuiTypography-body1 label';
+        values.className = 'focuscontainer-x MuiBox-root';
+        label.textContent = de && german[d.Label] || d.Label;
         const plain = /^(Language|Series|Collection|Stats)/i.test(d.Label);
-        d.Values.forEach((value, i) => {
-            if (i) values.append(', ');
-            const tag = !plain && known.get(value.toLowerCase());
-            if (!tag) return values.append(value);
-            const link = document.createElement('a');
-            link.href = '#/list?type=tag&tag=' + encodeURIComponent(tag) + '&serverId=' + encodeURIComponent(item.ServerId);
-            link.textContent = value;
-            values.append(link);
+        const list = d.Label === 'Stats' ? d.Values[0].split(/\s+(?=[A-Z][a-z]+: )/) : d.Values;
+        list.forEach((value, i) => {
+            const part = document.createElement('span'), href = !plain && links.get(value.toLowerCase());
+            if (i) part.append(', ');
+            if (href) {
+                const link = document.createElement('a');
+                link.className = 'emby-button button-link';
+                link.style.color = 'inherit';
+                link.href = href;
+                link.textContent = value;
+                part.append(link);
+            } else {
+                part.append(de && d.Label === 'Stats' ? value.replace(/^[A-Za-z]+/, w => germanStats[w] || w) : value);
+            }
+            values.append(part);
         });
-        table.append(label, values);
-    }
-    box.append(table);
-    page.querySelector('.itemDetailsGroup').after(box);
+        group.append(label, values);
+        row.append(group);
+        return row;
+    });
+    const target = page.querySelector('.itemDetailsGroup');
+    page.buecherWaechter?.disconnect();
+    // Jellyfin baut den Bereich manchmal erst danach auf und leert ihn dabei.
+    const place = () => {
+        if (!current()) return watcher.disconnect();
+        if (rows[0].parentElement !== target || (target.firstElementChild === rows[0] && target.children.length > rows.length)) target.append(...rows);
+    };
+    const watcher = page.buecherWaechter = new MutationObserver(place);
     page.classList.add('buecherMitTags');
+    target.append(...rows);
+    watcher.observe(target, { childList: true });
 }
 
 // Gibt es ein Buch nur als PDF, liest PDF.js den Kasten von den ersten Seiten.

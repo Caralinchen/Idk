@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.11.0.0
+- Neue Ordnerregeln: Unterordner eines einzelnen Buchs sind Versionen und erscheinen nicht mehr als Ordner
+- Bei Serien bleibt jeder Band ein eigenes Buch, passende Dateien aus Unterordnern werden Versionen des Bands
+- Gleicher Dateiname in mehreren Formaten ergibt ein Buch mit Versionsmenü
+- "Weitere Versionen" ohne Hauptbuch darüber: Die Bücher rücken eine Ebene nach oben
+- Fanfiction-Tags sehen aus wie Autor und Studio in Jellyfin
+- `.ignore`-Dateien sind für Versionsordner nicht mehr nötig
+
 ## 1.10.0.0
 - Fanfiction von Archive of Our Own zeigt auf der Buchseite einen Kasten mit Rating, Fandoms, Figuren, Tags und Statistik, bei EPUB, HTML und PDF
 - Ein Klick auf einen Tag zeigt alle Bücher mit diesem Tag
