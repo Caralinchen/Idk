@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.16.0.0",
+        "changelog": "- Jeder Benutzer hat seine eigene Ansicht beim Lesen, auf allen Geräten gleich: unter Einstellungen → Bücher lesen oder mit \"Aa\" im Reader\n- Die Plugin-Einstellung ist nur noch der Standard für neue Benutzer",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.16.0.0/buecherregal_1.16.0.0.zip",
+        "checksum": "8f4208e8230c026ae98cb1b466062ef2",
+        "timestamp": "2026-12-25T20:59:00Z"
+      },
+      {
         "version": "1.15.0.0",
         "changelog": "- Übersicht: Der Buchtitel steht oben, die Serie darunter\n- Teile einer Fanfiction-Serie erscheinen einzeln im Ordner \"Fanfiction\" und bleiben über den Sortiernamen zusammen (abschaltbar)\n- Fassungen wie \"Titel - Autor (12345678) (ohne Cover)\" stehen im Versionsmenü und nicht mehr als doppelte Bücher da",
         "targetAbi": "12.4.0.0",
