@@ -18,7 +18,11 @@ def scan(done):
         if idle and done(comics()): return time.time() - start
         time.sleep(2)
     sys.exit("Scan nicht fertig")
-page = open("dist/rar/" + next(p.name for p in pathlib.Path("dist/rar").iterdir() if p.suffix in (".png", ".jpg")), "rb").read()
+def png(w, h):
+    import struct, zlib
+    part = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\x80\x40\x20" * w) * h)) + part(b"IEND", b"")
+page = png(200, 300)
 base = pathlib.Path(sys.argv[1]) / "Massentest"
 names = [f"Fledermaus/Fledermaus {n:03}.cbz" for n in range(1, 701)] + [f"Superkind/Superkind {y}-{n:02}.cbz" for y in (1980, 1981) for n in range(1, 13)]
 for n in names:
