@@ -137,7 +137,7 @@ public class DnbProvider : IRemoteMetadataProvider<Book, BookInfo>, IHasOrder
 
         // Jellyfin reicht ISBN und Autor aus dem EPUB beim ersten Scan nicht weiter, daher selbst lesen.
         var epub = EpubInfo.TryRead(info.Path);
-        if (epub?.IsFanfiction == true)
+        if (epub?.IsFanfiction == true || Fanfiction.FanfictionInfo.IsFanfiction(info.Path))
         {
             return null;
         }

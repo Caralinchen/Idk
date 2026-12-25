@@ -124,7 +124,7 @@ public class OpenLibraryProvider : IRemoteMetadataProvider<Book, BookInfo>, IHas
             return await _client.ByIdAsync(id, ct).ConfigureAwait(false);
         }
 
-        if (epub?.IsFanfiction == true)
+        if (epub?.IsFanfiction == true || Fanfiction.FanfictionInfo.IsFanfiction(info.Path))
         {
             return null;
         }

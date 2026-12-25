@@ -85,6 +85,9 @@ public static partial class FanfictionInfo
     public static bool IsFanfiction(string path, IReadOnlyList<FanfictionDetail> details)
         => details.Count > 0 || IsFanfictionFolder(Path.GetDirectoryName(path) ?? string.Empty);
 
+    /// <summary>Fanfiction steht in keinem Buchkatalog, ihre Titel sollen deshalb nie an einen gehen.</summary>
+    public static bool IsFanfiction(string? path) => !string.IsNullOrEmpty(path) && IsFanfiction(path, Read(path));
+
     /// <summary>True, wenn der Ordner "Fanfiction" heißt oder darin liegt.</summary>
     public static bool IsFanfictionFolder(string folder) => folder.Split('/', '\\').Any(f => FolderRegex().IsMatch(f));
 
