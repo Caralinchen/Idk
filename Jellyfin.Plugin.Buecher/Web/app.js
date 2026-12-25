@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.12.0';
+import { openReader } from './reader.js?v=1.13.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.12.0"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.13.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -35,6 +35,19 @@ export async function api(path, options = {}) {
     const response = await fetch(base + path, { ...options, headers });
     if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
     return response;
+}
+
+// Die Ansicht aus den Plugin-Einstellungen gilt, sobald sie dort geändert wurde.
+// Was danach im Reader unter "Aa" umgestellt wird, bleibt auf diesem Gerät, bis sich die Einstellung wieder ändert.
+function prefer(view) {
+    if (!view) return;
+    const now = `${view.Mode}|${view.Theme}|${view.Size}`, known = read('buecher_vorgabe');
+    if (known === now) return;
+    // Beim ersten Mal soll die Werkseinstellung niemandem die eigene Ansicht wegnehmen.
+    if (known !== null || now !== 'blaettern|hell|110') {
+        write('buecher_modus', view.Mode); write('buecher_farbe', view.Theme); write('buecher_schrift', view.Size);
+    }
+    write('buecher_vorgabe', now);
 }
 
 const tell = percent => window.parent.postMessage({ buecherregal: 'zu', prozent: percent }, location.origin);
@@ -47,6 +60,7 @@ async function start() {
     try {
         const user = await (await api('Users/Me')).json();
         const [item, all, list] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json()), api('Buecher/Versionen/' + encodeURIComponent(id)).then(r => r.json())]);
+        prefer(list.View);
         const wanted = query.get('version') ?? list.Selected;
         const version = list.Versions.some(v => v.Id === wanted) ? wanted : '';
         // Von vorn, wenn es gewünscht ist oder das Buch in Jellyfin als gelesen markiert wurde.

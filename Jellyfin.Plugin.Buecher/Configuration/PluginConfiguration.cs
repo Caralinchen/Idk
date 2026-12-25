@@ -19,4 +19,13 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether ohne ISBN nach Titel und Autor gesucht wird.</summary>
     public bool SearchByTitle { get; set; } = true;
+
+    /// <summary>Gets or sets die Leseweise: "blaettern" oder "scrollen".</summary>
+    public string ReaderMode { get; set; } = "blaettern";
+
+    /// <summary>Gets or sets die Farben: "hell", "sepia" oder "dunkel".</summary>
+    public string ReaderTheme { get; set; } = "hell";
+
+    /// <summary>Gets or sets die Schriftgröße in Prozent.</summary>
+    public int ReaderSize { get; set; } = 110;
 }

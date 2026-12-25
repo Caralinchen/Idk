@@ -49,6 +49,10 @@ Ein Klick auf Abspielen bei einem Buch öffnet ihn direkt. In den Plugin-Einstel
 
 Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die Dateien auf dem Server bleiben unverändert.
 
+## Bevorzugte Ansicht
+
+Unter Dashboard → Plugins → Bücherregal lassen sich Blättern oder Scrollen, Farben und Schriftgröße festlegen. Das gilt für alle Geräte ab dem nächsten geöffneten Buch. Unter "Aa" im Reader kann jedes Gerät weiter davon abweichen, bis sich die Einstellung wieder ändert.
+
 ## Mehrere Versionen eines Buchs
 
 Gibt es ein Buch in mehreren Fassungen, erscheint auf der Buchseite ein Menü "Version" wie bei Filmen.

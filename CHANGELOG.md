@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.0.0
+- Bevorzugte Ansicht in den Plugin-Einstellungen: Blättern oder Scrollen, Farben und Schriftgröße
+
 ## 1.12.0.0
 - Sprache, Serie und Sammlungen bei Fanfiction sind anklickbar und filterbar
 

@@ -149,6 +149,61 @@ with sync_playwright() as p:
         page.locator("#itemDetailPage:not(.hide) .buecherTags[data-angabe=Series] a").first.click()
         page.locator(".page:not(.hide) .card", has_text="erste nacht").first.wait_for(timeout=20000)
         print("Serie geöffnet")
+        # Bevorzugte Ansicht: über die echte Einstellungsseite speichern, dann im Reader prüfen
+        boss = p.chromium.launch().new_page(viewport={"width": 1100, "height": 1000})
+        boss.goto(f"{URL}/web/")
+        boss.wait_for_selector("input[type=password]", state="attached", timeout=60000)
+        if not boss.locator("#txtManualName").is_visible():
+            boss.locator(".btnManual").click()
+        boss.fill("#txtManualName", "test")
+        boss.fill("#txtManualPassword", "test-nur-ci")
+        boss.keyboard.press("Enter")
+        boss.wait_for_function("location.hash.includes('home')", timeout=60000)
+        boss.wait_for_timeout(3000)
+        def prefer(**values):
+            boss.evaluate("h => { location.hash = h; }", "#/home")
+            boss.wait_for_timeout(1500)
+            boss.evaluate("h => { location.hash = h; }", "#/configurationpage?name=" + config_page)
+            boss.locator("#ReaderMode").wait_for(timeout=20000)
+            boss.wait_for_timeout(1500)
+            before = {k: boss.locator("#" + k).input_value() for k in ("ReaderMode", "ReaderTheme", "ReaderSize")}
+            for key, value in values.items():
+                boss.locator("#" + key).select_option(value)
+            boss.locator("#BuecherregalForm button[type=submit]").click()
+            boss.wait_for_timeout(2000)
+            return before
+        config_page = next(c["Name"] for c in call("web/ConfigurationPages", token=admin) if "cher" in c["Name"])
+        def look():
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text="Mondweg").first.wait_for(timeout=30000)
+            page.wait_for_timeout(1500)
+            page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
+            reader = page.frame_locator("#buecherregalReader")
+            reader.locator(".stage iframe").first.wait_for(state="attached", timeout=20000)
+            page.wait_for_timeout(1000)
+            reader.locator("button", has_text="Aa").click()
+            pressed = reader.locator('.set [aria-pressed="true"]').all_inner_texts()
+            return reader, pressed, reader.locator("p", has_text="Größe").inner_text()
+        def leave(reader):
+            page.keyboard.press("Escape")
+            if page.locator("#buecherregalReader").count():
+                reader.locator('[aria-label="Buch schließen"]').click(timeout=5000, force=True)
+            page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        assert prefer(ReaderMode="scrollen", ReaderTheme="dunkel", ReaderSize="140") == {"ReaderMode": "blaettern", "ReaderTheme": "hell", "ReaderSize": "110"}
+        reader, pressed, size = look()
+        assert {"Dunkel", "Scrollen"} <= set(pressed) and "140" in size, (pressed, size)
+        page.screenshot(path="dist/bilder/ansicht.png")
+        # Am Gerät umgestellt, bleibt so, bis die Einstellung sich ändert.
+        reader.locator("button", has_text="Sepia").click()
+        leave(reader)
+        reader, pressed, size = look()
+        assert {"Sepia", "Scrollen"} <= set(pressed), pressed
+        leave(reader)
+        assert prefer(ReaderMode="blaettern")["ReaderTheme"] == "dunkel"
+        reader, pressed, size = look()
+        assert {"Dunkel", "Blättern"} <= set(pressed), pressed
+        leave(reader)
+        print("Bevorzugte Ansicht übernommen")
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
         print(page.url)
