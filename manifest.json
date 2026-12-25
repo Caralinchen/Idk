@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.12.0.0",
+        "changelog": "- Sprache, Serie und Sammlungen bei Fanfiction sind anklickbar und filterbar",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.12.0.0/buecherregal_1.12.0.0.zip",
+        "checksum": "eb3b8e35b72a6047f5151cebd9e1b0c8",
+        "timestamp": "2026-12-25T14:30:53Z"
+      },
+      {
         "version": "1.11.0.0",
         "changelog": "- Neue Ordnerregeln: Unterordner eines einzelnen Buchs sind Versionen und erscheinen nicht mehr als Ordner\n- Bei Serien bleibt jeder Band ein eigenes Buch, passende Dateien aus Unterordnern werden Versionen des Bands\n- Gleicher Dateiname in mehreren Formaten ergibt ein Buch mit Versionsmenü\n- \"Weitere Versionen\" ohne Hauptbuch darüber: Die Bücher rücken eine Ebene nach oben\n- Fanfiction-Tags sehen aus wie Autor und Studio in Jellyfin\n- `.ignore`-Dateien sind für Versionsordner nicht mehr nötig",
         "targetAbi": "12.4.0.0",
