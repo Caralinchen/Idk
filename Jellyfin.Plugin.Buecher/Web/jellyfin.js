@@ -156,6 +156,49 @@ async function pdfDetails(api, id, version) {
     return details;
 }
 
+// Eintrag "Bücher lesen" in den Benutzereinstellungen, die auch ohne Adminrechte erreichbar sind.
+function readingSettings() {
+    const before = document.querySelector('#myPreferencesMenuPage .lnkDisplayPreferences'), api = window.ApiClient;
+    if (!before || before.parentElement.querySelector('.buecherAnsicht') || !api?.getCurrentUserId()) return;
+    // Ein Admin kann hier auch andere Benutzer öffnen, gespeichert wird aber immer für das eigene Konto.
+    const user = new URLSearchParams(location.hash.split('?')[1]).get('userId');
+    if (user && user !== api.getCurrentUserId()) return;
+    const options = list => list.map(([value, name]) => `<option value="${value}">${name}</option>`).join('');
+    const sizes = [70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 250];
+    before.insertAdjacentHTML('afterend', '<div class="buecherAnsicht"><a href="#" class="listItem-border emby-button" style="display:block;margin:0;padding:0" aria-expanded="false"><div class="listItem">'
+        + '<span class="material-icons listItemIcon listItemIcon-transparent menu_book" aria-hidden="true"></span><div class="listItemBody"><div class="listItemBodyText">Bücher lesen</div></div></div></a>'
+        + '<form style="padding:1em 1em 0" hidden>'
+        + `<div class="selectContainer"><select is="emby-select" name="Mode" label="Leseweise">${options([['blaettern', 'Blättern'], ['scrollen', 'Scrollen']])}</select></div>`
+        + `<div class="selectContainer"><select is="emby-select" name="Theme" label="Farben">${options([['hell', 'Hell'], ['sepia', 'Sepia'], ['dunkel', 'Dunkel']])}</select></div>`
+        + `<div class="selectContainer"><select is="emby-select" name="Size" label="Schriftgröße">${options(sizes.map(n => [n, n + ' %']))}</select>`
+        + '<div class="fieldDescription" role="status">Gilt für dein Konto auf allen Geräten.</div></div></form></div>');
+    const box = before.parentElement.querySelector('.buecherAnsicht'), link = box.querySelector('a'), form = box.querySelector('form'), status = box.querySelector('[role=status]');
+    const url = api.getUrl('Buecher/Ansicht');
+    link.addEventListener('click', async e => {
+        e.preventDefault();
+        e.stopPropagation();
+        form.hidden = !form.hidden;
+        link.setAttribute('aria-expanded', String(!form.hidden));
+        if (form.hidden) return;
+        const view = await api.getJSON(url);
+        form.elements.Mode.value = view.Mode;
+        form.elements.Theme.value = view.Theme;
+        // Im Reader sind auch Zwischenschritte möglich.
+        if (!sizes.includes(view.Size)) form.elements.Size.add(new Option(view.Size + ' %', view.Size));
+        form.elements.Size.value = String(view.Size);
+    });
+    form.addEventListener('submit', e => e.preventDefault());
+    form.addEventListener('change', async () => {
+        const data = JSON.stringify({ Mode: form.elements.Mode.value, Theme: form.elements.Theme.value, Size: Number(form.elements.Size.value) });
+        try {
+            await api.ajax({ type: 'PUT', url, data, contentType: 'application/json' });
+            status.textContent = 'Gespeichert. Gilt für dein Konto auf allen Geräten.';
+        } catch {
+            status.textContent = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
+        }
+    });
+}
+
 // Jellyfin schreibt bei Büchern die Serie groß und den Titel klein darunter. Hier steht der Titel oben.
 function titleFirst(card) {
     const first = card.querySelector('.cardText-first'), second = first?.nextElementSibling;
@@ -176,6 +219,7 @@ new MutationObserver(changes => {
         else node.querySelectorAll('.card[data-type="Book"]').forEach(c => cards.add(c));
     }
     cards.forEach(titleFirst);
+    if (location.hash.startsWith('#/mypreferencesmenu')) readingSettings();
 }).observe(document.documentElement, { childList: true, subtree: true });
 
 window.buecherregalPlayer = async () => class {

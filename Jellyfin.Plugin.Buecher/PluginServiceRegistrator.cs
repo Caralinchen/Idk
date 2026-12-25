@@ -16,6 +16,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<DnbClient>();
         serviceCollection.AddSingleton<OpenLibraryClient>();
         serviceCollection.AddSingleton<ProgressStore>();
+        serviceCollection.AddSingleton<ViewStore>();
         serviceCollection.AddSingleton<BookFiles>();
         serviceCollection.AddSingleton<ReadingPosition>();
         serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();

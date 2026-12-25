@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.0.0
+- Jeder Benutzer hat seine eigene Ansicht beim Lesen, auf allen Geräten gleich: unter Einstellungen → Bücher lesen oder mit "Aa" im Reader
+- Die Plugin-Einstellung ist nur noch der Standard für neue Benutzer
+
 ## 1.15.0.0
 - Übersicht: Der Buchtitel steht oben, die Serie darunter
 - Teile einer Fanfiction-Serie erscheinen einzeln im Ordner "Fanfiction" und bleiben über den Sortiernamen zusammen (abschaltbar)

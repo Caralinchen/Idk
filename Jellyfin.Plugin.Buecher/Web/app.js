@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.15.0';
+import { openReader } from './reader.js?v=1.16.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.15.0"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.16.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -37,17 +37,18 @@ export async function api(path, options = {}) {
     return response;
 }
 
-// Die Ansicht aus den Plugin-Einstellungen gilt, sobald sie dort geändert wurde.
-// Was danach im Reader unter "Aa" umgestellt wird, bleibt auf diesem Gerät, bis sich die Einstellung wieder ändert.
-function prefer(view) {
-    if (!view) return;
-    const now = `${view.Mode}|${view.Theme}|${view.Size}`, known = read('buecher_vorgabe');
-    if (known === now) return;
-    // Beim ersten Mal soll die Werkseinstellung niemandem die eigene Ansicht wegnehmen.
-    if (known !== null || now !== 'blaettern|hell|110') {
-        write('buecher_modus', view.Mode); write('buecher_farbe', view.Theme); write('buecher_schrift', view.Size);
-    }
-    write('buecher_vorgabe', now);
+// Die Ansicht gehört zum Konto und gilt auf allen Geräten.
+const keepView = view => api('Buecher/Ansicht', { method: 'PUT', json: view, keepalive: true }).catch(e => console.warn('Ansicht nicht gespeichert', e));
+
+// Vor 1.16 merkte sich jedes Gerät seine Ansicht selbst. Die eigene Wahl einmal ins Konto übernehmen.
+function viewOf(view) {
+    if (view.Own || read('buecher_konto')) return view;
+    write('buecher_konto', '1');
+    const old = { Mode: read('buecher_modus') || 'blaettern', Theme: read('buecher_farbe') || 'hell', Size: Number(read('buecher_schrift')) || 110 };
+    const now = `${old.Mode}|${old.Theme}|${old.Size}`;
+    if (now === 'blaettern|hell|110' || now === read('buecher_vorgabe')) return view;
+    keepView(old);
+    return old;
 }
 
 const tell = percent => window.parent.postMessage({ buecherregal: 'zu', prozent: percent }, location.origin);
@@ -60,7 +61,6 @@ async function start() {
     try {
         const user = await (await api('Users/Me')).json();
         const [item, all, list] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json()), api('Buecher/Versionen/' + encodeURIComponent(id)).then(r => r.json())]);
-        prefer(list.View);
         const wanted = query.get('version') ?? list.Selected;
         const version = list.Versions.some(v => v.Id === wanted) ? wanted : '';
         // Von vorn, wenn es gewünscht ist oder das Buch in Jellyfin als gelesen markiert wurde.
@@ -72,7 +72,7 @@ async function start() {
             last = { Position: position, Percent: percent, Version: version };
             return api('Buecher/Lesestand/' + item.Id, { method: 'PUT', json: last, keepalive: !!final });
         };
-        openReader({ id: item.Id, title: item.Name, version }, last, save, async finished => {
+        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView }, last, save, async finished => {
             if (finished) {
                 try {
                     await api('Buecher/Lesestand/' + item.Id, { method: 'DELETE' });

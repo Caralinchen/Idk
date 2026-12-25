@@ -178,7 +178,7 @@ with sync_playwright() as p:
             boss.wait_for_timeout(2000)
             return before
         config_page = next(c["Name"] for c in call("web/ConfigurationPages", token=admin) if "cher" in c["Name"])
-        def look():
+        def look(page=page):
             page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
             page.locator("#itemDetailPage:not(.hide) .itemName", has_text="Mondweg").first.wait_for(timeout=30000)
             page.wait_for_timeout(1500)
@@ -189,7 +189,7 @@ with sync_playwright() as p:
             reader.locator("button", has_text="Aa").click()
             pressed = reader.locator('.set [aria-pressed="true"]').all_inner_texts()
             return reader, pressed, reader.locator("p", has_text="Größe").inner_text()
-        def leave(reader):
+        def leave(reader, page=page):
             page.keyboard.press("Escape")
             if page.locator("#buecherregalReader").count():
                 reader.locator('[aria-label="Buch schließen"]').click(timeout=5000, force=True)
@@ -204,10 +204,23 @@ with sync_playwright() as p:
         reader, pressed, size = look()
         assert {"Sepia", "Scrollen"} <= set(pressed), pressed
         leave(reader)
+        # Die eigene Wahl bleibt, auch wenn der Admin den Standard ändert.
         assert prefer(ReaderMode="blaettern")["ReaderTheme"] == "dunkel"
         reader, pressed, size = look()
-        assert {"Dunkel", "Blättern"} <= set(pressed), pressed
+        assert {"Sepia", "Scrollen"} <= set(pressed), pressed
         leave(reader)
+        # Einstellungen eines Benutzers ohne Adminrechte
+        page.evaluate("h => { location.hash = h; }", "#/mypreferencesmenu")
+        page.locator(".buecherAnsicht a").click(timeout=20000)
+        page.wait_for_timeout(1500)
+        assert page.locator(".buecherAnsicht select[name=Theme]").input_value() == "sepia" and page.locator(".buecherAnsicht select[name=Mode]").input_value() == "scrollen"
+        page.screenshot(path="dist/bilder/einstellungen.png")
+        page.locator(".buecherAnsicht select[name=Theme]").select_option("dunkel")
+        page.locator(".buecherAnsicht select[name=Size]").select_option("160")
+        page.locator(".buecherAnsicht [role=status]", has_text="Gespeichert").wait_for(timeout=10000)
+        page.wait_for_timeout(500)
+        assert call("Buecher/Ansicht", token=token) == {"Mode": "scrollen", "Theme": "dunkel", "Size": 160, "Own": True}
+        assert call("Buecher/Ansicht", token=admin)["Own"] is False
         print("Bevorzugte Ansicht übernommen")
         # Übersicht: Titel oben, Serie darunter, am PC und am Handy
         fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
@@ -221,6 +234,10 @@ with sync_playwright() as p:
         phone.keyboard.press("Enter")
         phone.wait_for_function("location.hash.includes('home')", timeout=60000)
         phone.wait_for_timeout(3000)
+        reader, pressed, size = look(phone)
+        assert {"Dunkel", "Scrollen"} <= set(pressed) and "160" in size, (pressed, size)
+        leave(reader, phone)
+        print("Ansicht gilt auch am Handy")
         library = call(f"Users/{login['User']['Id']}/Views", token=token)["Items"][0]["Id"]
         for view, label in ((page, "pc"), (phone, "handy")):
             for target in (f"#/list?parentId={fan}&serverId={server}", f"#/books?topParentId={library}&collectionType=books&tab=1"):

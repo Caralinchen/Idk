@@ -1,10 +1,10 @@
-import { api, base, el, read, write } from './app.js?v=1.15.0';
+import { api, base, el } from './app.js?v=1.16.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.15.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.16.0`, onload: ok, onerror: no })));
 }
 
 // Das Buch auf dem Server öffnen und die passende Bibliothek laden.
@@ -24,7 +24,10 @@ const pdfLibrary = () => import(`${base}Buecher/Datei/pdf.min.mjs`);
 const address = (ticket, name) => `${base}Buecher/Inhalt/${ticket}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 export async function openReader(book, saved, save, onClose) {
-    const settings = { theme: read('buecher_farbe') || 'hell', size: Number(read('buecher_schrift')) || 110, scroll: read('buecher_modus') === 'scrollen' };
+    const settings = { theme: colors[book.view.Theme] ? book.view.Theme : 'hell', size: book.view.Size || 110, scroll: book.view.Mode === 'scrollen' };
+    let keeping;
+    // Mehrere Klicks auf A+ ergeben nur eine Anfrage.
+    const keep = () => { clearTimeout(keeping); keeping = setTimeout(() => book.keepView({ Mode: settings.scroll ? 'scrollen' : 'blaettern', Theme: settings.theme, Size: settings.size }), 300); };
     let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, jump = saved && !saved.Position ? saved.Percent : 0, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
@@ -80,13 +83,13 @@ export async function openReader(book, saved, save, onClose) {
         sheet(el('h2', {}, 'Inhalt'), ...(entries.length ? entries.map(t => { const b = el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); t.go(); } }, t.label); b.style.paddingLeft = t.depth + 0.3 + 'rem'; return b; }) : [el('p', {}, 'Dieses Buch hat kein Inhaltsverzeichnis.')]));
     }
     function look() {
-        const apply = () => { write('buecher_farbe', settings.theme); write('buecher_schrift', settings.size); root.className = settings.theme; engine?.style(settings); look(); };
+        const apply = () => { keep(); root.className = settings.theme; engine?.style(settings); look(); };
         sheet(el('h2', {}, 'Darstellung'), el('p', {}, 'Farbe'),
             el('div', { className: 'set' }, Object.keys(colors).map(c => el('button', { 'aria-pressed': String(c === settings.theme), onclick: () => { settings.theme = c; apply(); } }, c[0].toUpperCase() + c.slice(1)))),
             el('p', {}, 'Lesen durch'),
             el('div', { className: 'set' }, [['Blättern', false], ['Scrollen', true]].map(([label, scroll]) => el('button', { 'aria-pressed': String(scroll === settings.scroll), onclick: () => {
                 if (scroll === settings.scroll) return;
-                settings.scroll = scroll; write('buecher_modus', scroll ? 'scrollen' : 'blaettern');
+                settings.scroll = scroll; keep();
                 root.querySelector('.sheet')?.remove(); start();
             } }, label))),
             el('p', {}, `Größe: ${settings.size} %`),

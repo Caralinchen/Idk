@@ -7,9 +7,6 @@ namespace Jellyfin.Plugin.Buecher.Reading;
 /// <summary>Fassungen eines Buchs, die zuletzt gelesene und bei Fanfiction der Kasten mit den Tags.</summary>
 public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected, IReadOnlyList<Fanfiction.FanfictionDetail> Details, ReaderView View);
 
-/// <summary>Die bevorzugte Ansicht aus den Plugin-Einstellungen.</summary>
-public sealed record ReaderView(string Mode, string Theme, int Size);
-
 /// <summary>Neuer Lesestand.</summary>
 public sealed class ProgressUpdate
 {
@@ -47,13 +44,15 @@ public class BuecherController : ControllerBase
     };
 
     private readonly ProgressStore _store;
+    private readonly ViewStore _views;
     private readonly BookFiles _books;
     private readonly ReadingPosition _position;
 
-    public BuecherController(ProgressStore store, BookFiles books, ReadingPosition position)
+    public BuecherController(ProgressStore store, ViewStore views, BookFiles books, ReadingPosition position)
     {
         _position = position;
         _store = store;
+        _views = views;
         _books = books;
     }
 
@@ -113,7 +112,7 @@ public class BuecherController : ControllerBase
         var last = _store.Get(user).GetValueOrDefault(itemId.ToString("N"))?.Version;
         return new VersionList(versions, versions.Any(v => v.Id == last) ? last! : string.Empty,
             versions.Select(v => Fanfiction.FanfictionInfo.Read(v.Path)).FirstOrDefault(d => d.Count > 0) ?? [],
-            new ReaderView(Plugin.Options.ReaderMode == "scrollen" ? "scrollen" : "blaettern", Plugin.Options.ReaderTheme is "sepia" or "dunkel" ? Plugin.Options.ReaderTheme : "hell", Math.Clamp(Plugin.Options.ReaderSize, 70, 250)));
+            _views.Get(user));
     }
 
     /// <summary>Liefert Abschnitte eines PDFs. Das Ticket ersetzt die Anmeldung.</summary>
@@ -149,6 +148,16 @@ public class BuecherController : ControllerBase
         Response.Headers.CacheControl = "private, max-age=86400";
         return File(file.Data, file.Type);
     }
+
+    /// <summary>Liefert die Ansicht des angemeldeten Benutzers.</summary>
+    [HttpGet("Ansicht")]
+    [Authorize]
+    public ActionResult<ReaderView> GetView() => UserId() is { } user ? _views.Get(user) : Forbid();
+
+    /// <summary>Speichert die Ansicht des angemeldeten Benutzers für alle seine Geräte.</summary>
+    [HttpPut("Ansicht")]
+    [Authorize]
+    public ActionResult<ReaderView> SetView([FromBody, Required] ReaderView view) => UserId() is { } user ? _views.Set(user, view) : Forbid();
 
     [HttpGet("Lesestand")]
     [Authorize]

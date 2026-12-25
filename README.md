@@ -51,7 +51,12 @@ Dafür ergänzt das Plugin `index.html` und `config.json` beim Ausliefern. Die D
 
 ## Bevorzugte Ansicht
 
-Unter Dashboard → Plugins → Bücherregal lassen sich Blättern oder Scrollen, Farben und Schriftgröße festlegen. Das gilt für alle Geräte ab dem nächsten geöffneten Buch. Unter "Aa" im Reader kann jedes Gerät weiter davon abweichen, bis sich die Einstellung wieder ändert.
+Jeder Benutzer stellt seine Ansicht selbst ein, dafür braucht es keine Adminrechte:
+
+- Benutzermenü → Einstellungen → Bücher lesen
+- oder im Reader mit "Aa"
+
+Blättern oder Scrollen, Farben und Schriftgröße gehören zum Konto und gelten auf allen Geräten. Unter Dashboard → Plugins → Bücherregal legt der Admin nur den Standard für Benutzer fest, die noch nichts gewählt haben.
 
 ## Mehrere Versionen eines Buchs
 
