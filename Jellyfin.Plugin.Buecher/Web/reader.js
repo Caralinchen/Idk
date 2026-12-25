@@ -32,7 +32,7 @@ export async function openReader(book, saved, save, onClose) {
     // TESTVERSION: je Serie auf dem Gerät, später im Konto.
     const seriesKey = 'buecher_serie_' + (book.series || book.id);
     try { Object.assign(settings, JSON.parse(localStorage.getItem(seriesKey) || '{}')); } catch { /* egal */ }
-    const keepSeries = () => { try { localStorage.setItem(seriesKey, JSON.stringify({ rtl: !!settings.rtl, double: !!settings.double })); } catch { /* egal */ } };
+    const keepSeries = () => { try { localStorage.setItem(seriesKey, JSON.stringify({ rtl: !!settings.rtl, double: !!settings.double, crop: !!settings.crop })); } catch { /* egal */ } };
     let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, jump = saved && !saved.Position ? saved.Percent : 0, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
@@ -77,7 +77,7 @@ export async function openReader(book, saved, save, onClose) {
     };
     const close = async () => {
         if (closed) return;
-        closed = true;
+        closed = true; reading = 0; window.speechSynthesis?.cancel();
         document.removeEventListener('visibilitychange', hide); document.removeEventListener('keydown', keys); window.removeEventListener('popstate', close);
         root.hidden = true; document.body.style.overflow = '';
         await flush(true);
@@ -99,6 +99,26 @@ export async function openReader(book, saved, save, onClose) {
             ...book.marks.map(m => el('div', { className: 'marke' }, el('button', { onclick: () => jumpTo(m) }, Math.round(m.Percent) + ' %  ·  ' + new Date(m.Created).toLocaleDateString('de')), el('button', { 'aria-label': 'Lesezeichen löschen', onclick: () => keepMarks(book.marks.filter(x => x !== m)) }, '✕'))),
             el('h2', {}, 'Inhalt'), ...(entries.length ? entries.map(t => { const b = el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); t.go(); } }, t.label); b.style.paddingLeft = t.depth + 0.3 + 'rem'; return b; }) : [el('p', {}, 'Dieses Buch hat kein Inhaltsverzeichnis.')]));
     }
+    // TESTVERSION: liest ab der sichtbaren Stelle bis zum Kapitelende, mit den Stimmen des Geräts.
+    let reading = 0;
+    function aloud() {
+        const mine = reading = Date.now(), view = stage.getBoundingClientRect();
+        for (const f of stage.querySelectorAll('iframe')) {
+            const doc = f.contentDocument, at = f.getBoundingClientRect();
+            const all = [...doc?.querySelectorAll('h1,h2,h3,h4,p,li,blockquote') || []].filter(p => p.textContent.trim() && !p.querySelector('p,li'));
+            const first = all.findIndex(p => { const r = p.getBoundingClientRect(); return r.right + at.left > view.left + 4 && r.bottom + at.top > view.top + 4 && r.left + at.left < view.right; });
+            if (first < 0) continue;
+            const say = i => {
+                if (closed || reading !== mine || i >= all.length) return;
+                const p = all[i], words = new SpeechSynthesisUtterance(p.textContent.trim());
+                words.lang = doc.documentElement.lang || 'de';
+                p.style.outline = '2px solid #c5871a';
+                words.onend = () => { p.style.outline = ''; say(i + 1); };
+                speechSynthesis.speak(words);
+            };
+            return say(first);
+        }
+    }
     function look() {
         const apply = () => { keep(); root.className = settings.theme; engine?.style(settings); look(); };
         sheet(el('h2', {}, 'Darstellung'), el('p', {}, 'Farbe'),
@@ -110,7 +130,9 @@ export async function openReader(book, saved, save, onClose) {
                 root.querySelector('.sheet')?.remove(); start();
             } }, label))),
             ...(engine?.comic ? [el('p', {}, 'Leserichtung dieser Serie'), el('div', { className: 'set' }, [['Links nach rechts', false], ['Manga: rechts nach links', true]].map(([label, rtl]) => el('button', { 'aria-pressed': String(rtl === !!settings.rtl), onclick: () => { settings.rtl = rtl; keepSeries(); engine.style(settings); look(); } }, label))),
-                el('p', {}, 'Seiten im Querformat'), el('div', { className: 'set' }, [['Einzeln', false], ['Doppelseite', true]].map(([label, double]) => el('button', { 'aria-pressed': String(double === !!settings.double), onclick: () => { settings.double = double; keepSeries(); engine.style(settings); look(); } }, label)))] : []),
+                el('p', {}, 'Seiten im Querformat'), el('div', { className: 'set' }, [['Einzeln', false], ['Doppelseite', true]].map(([label, double]) => el('button', { 'aria-pressed': String(double === !!settings.double), onclick: () => { settings.double = double; keepSeries(); engine.style(settings); look(); } }, label))),
+                el('p', {}, 'Ränder'), el('div', { className: 'set' }, [['Zeigen', false], ['Abschneiden', true]].map(([label, crop]) => el('button', { 'aria-pressed': String(crop === !!settings.crop), onclick: () => { settings.crop = crop; keepSeries(); engine.style(settings); look(); } }, label)))] : []),
+            ...(stage.querySelector('iframe') && 'speechSynthesis' in window ? [el('p', {}, 'Vorlesen'), el('div', { className: 'set' }, el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); aloud(); } }, 'Ab hier vorlesen'), el('button', { onclick: () => { reading = 0; speechSynthesis.cancel(); } }, 'Stopp'))] : []),
             el('p', {}, `Größe: ${settings.size} %`),
             el('div', { className: 'set' }, button('Kleiner', 'A−', () => { settings.size = Math.max(70, settings.size - 10); apply(); }), button('Größer', 'A+', () => { settings.size = Math.min(250, settings.size + 10); apply(); })));
     }
@@ -312,7 +334,23 @@ async function pdf(info) {
 
 function comic(info) {
     const names = info.Files.map(f => f.Name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
-    const cache = new Map();
+    const cache = new Map(), cuts = new Map();
+    // Einfarbige Ränder suchen, höchstens ein Viertel je Seite.
+    const margins = (number, img) => {
+        if (cuts.has(number)) return cuts.get(number);
+        const w = 240, h = Math.max(1, Math.round(240 * img.naturalHeight / img.naturalWidth));
+        const canvas = el('canvas', { width: w, height: h }), pen = canvas.getContext('2d', { willReadFrequently: true });
+        pen.drawImage(img, 0, 0, w, h);
+        const d = pen.getImageData(0, 0, w, h).data, light = (x, y) => { const p = (y * w + x) * 4; return (d[p] + d[p + 1] + d[p + 2]) / 3; };
+        const plain = (count, at) => { let sum = 0, off = 0; for (let i = 0; i < count; i++) sum += at(i); sum /= count; for (let i = 0; i < count; i++) if (Math.abs(at(i) - sum) > 28) off++; return off < count * 0.02; };
+        const row = y => plain(w, x => light(x, y)), col = x => plain(h, y => light(x, y));
+        let t = 0, b = h - 1, l = 0, r = w - 1;
+        while (t < h / 4 && row(t)) t++; while (b > h * 3 / 4 && row(b)) b--; while (l < w / 4 && col(l)) l++; while (r > w * 3 / 4 && col(r)) r--;
+        // Leere Seiten bleiben, wie sie sind.
+        const result = t >= h / 4 && l >= w / 4 ? { l: 0, t: 0, w: 1, h: 1 } : { l: l / w, t: t / h, w: (r - l + 1) / w, h: (b - t + 1) / h };
+        cuts.set(number, result);
+        return result;
+    };
     const load = number => {
         if (!cache.has(number)) {
             const img = el('img', { alt: `Seite ${number}`, src: address(info.Ticket, names[number - 1]) });
@@ -331,6 +369,14 @@ function comic(info) {
         async draw(number, box, zoom) {
             const img = (await load(number)).cloneNode();
             await img.decode();
+            if (box.crop) {
+                const r = await margins(number, img), w = img.naturalWidth * r.w, h = img.naturalHeight * r.h;
+                const scale = Math.min(box.width / w, box.height / h) * zoom;
+                img.style.cssText = `width:${img.naturalWidth * scale}px;max-width:none;display:block;margin:${-r.t * img.naturalHeight * scale}px 0 0 ${-r.l * img.naturalWidth * scale}px`;
+                const cut = el('div', { className: 'schnitt' }, img);
+                cut.style.cssText = `width:${w * scale}px;height:${h * scale}px;overflow:hidden`;
+                return cut;
+            }
             const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight) * zoom;
             img.style.width = img.naturalWidth * scale + 'px'; img.style.maxWidth = 'none';
             return img;
@@ -346,13 +392,13 @@ async function pages(source, c) {
     sheet.append(el('p', { className: 'hint' }, 'Seite wird geladen …'));
     const show = async () => {
         const mine = ++job;
-        const box = { width: c.stage.clientWidth, height: c.stage.clientHeight };
+        const box = { width: c.stage.clientWidth, height: c.stage.clientHeight, crop: c.settings.crop };
         let node, two = false;
         // Das Titelbild steht allein, danach gehören 2 und 3, 4 und 5 zusammen. Breite Bilder sind schon Doppelseiten.
         if (c.settings.double && source.wide && box.width > box.height && page > 1) {
             page -= page % 2;
             if (page < source.count && !await source.wide(page) && !await source.wide(page + 1)) {
-                const half = { width: box.width / 2, height: box.height };
+                const half = { ...box, width: box.width / 2 };
                 const both = await Promise.all([source.draw(page, half, zoom), source.draw(page + 1, half, zoom)]);
                 node = el('div', { className: 'doppelt' }, c.settings.rtl ? both.reverse() : both);
                 two = true;

@@ -277,6 +277,43 @@ with sync_playwright() as p:
         page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
         assert "Heftreihe 002" in page.locator("#itemDetailPage:not(.hide) .itemName").first.inner_text()
         print("Nächster Teil geöffnet, voriger als gelesen markiert")
+        row = page.locator("#itemDetailPage:not(.hide) .buecherNachbarn")
+        row.wait_for(timeout=10000)
+        assert "Part 2 of 2" in row.inner_text(), row.inner_text()
+        page.screenshot(path="dist/bilder/idee-buchseite.png")
+        row.locator("a", has_text="Previous").click()
+        page.locator("#itemDetailPage:not(.hide) .itemName", has_text="Heftreihe 001").first.wait_for(timeout=15000)
+        print("Buchseite: Vor und Zurück geht")
+        # Ränder abschneiden
+        _, reader = open_book("Heftreihe 001")
+        reader.locator(".stage img").first.wait_for(timeout=20000)
+        size = lambda: reader.locator(".stage img").first.evaluate("i => [i.getBoundingClientRect().width, i.closest('.schnitt')?.getBoundingClientRect().width ?? null]")
+        page.wait_for_timeout(800)
+        whole = size()
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Abschneiden").click()
+        page.wait_for_timeout(800)
+        print("Ränder:", whole, "->", size())
+        assert size()[1] is not None
+        reader.locator(".set button", has_text="Scrollen").click()
+        page.wait_for_timeout(1000)
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        # Vorlesen mit nachgebauter Stimme, im Testbrowser gibt es keine echte
+        _, reader = open_book("erste nacht")
+        reader.frame_locator(".stage iframe").first.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
+        page.wait_for_timeout(800)
+        page.evaluate("""() => { const w = document.querySelector('#buecherregalReader').contentWindow; w.gesagt = [];
+            Object.defineProperty(w, 'speechSynthesis', { configurable: true, value: { speak(u) { w.gesagt.push(u.text); setTimeout(() => u.onend?.(), 20); }, cancel() {} } });
+            w.SpeechSynthesisUtterance = function (text) { this.text = text; }; }""")
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Ab hier vorlesen").click()
+        page.wait_for_timeout(1500)
+        said = page.evaluate("document.querySelector('#buecherregalReader').contentWindow.gesagt")
+        print("Vorgelesen:", len(said), "Absätze, zuerst:", said[0][:50])
+        assert len(said) > 1 and "Archive of Our Own" in said[0], said[:3]
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
         # Übersicht: Titel oben, Serie darunter, am PC und am Handy
         fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
         phone = p.chromium.launch().new_context(**p.devices["Pixel 7"]).new_page()

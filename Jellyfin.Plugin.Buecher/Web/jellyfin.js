@@ -19,7 +19,7 @@ const chosen = new Map();
 document.addEventListener('viewshow', async e => {
     const page = e.target;
     if (page?.id !== 'itemDetailPage') return;
-    page.querySelectorAll('.buecherVersionen, .buecherTags').forEach(x => x.remove());
+    page.querySelectorAll('.buecherVersionen, .buecherTags, .buecherNachbarn').forEach(x => x.remove());
     page.classList.remove('buecherMitTags', 'buecherGenresDoppelt');
     page.buecherWaechter?.disconnect();
     const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
@@ -31,6 +31,7 @@ document.addEventListener('viewshow', async e => {
         const list = await api.getJSON(api.getUrl('Buecher/Versionen/' + id));
         if (!current()) return;
         if (list.Versions.length > 1) versionMenu(page, id, list);
+        neighbours(page, api, id, item, current);
         let details = list.Details;
         const pdf = list.Versions.find(v => v.Name.startsWith('PDF'));
         if (!details.length && pdf) details = await pdfDetails(api, id, pdf.Id);
@@ -39,6 +40,32 @@ document.addEventListener('viewshow', async e => {
         console.warn('Bücherregal: Angaben nicht geladen', error);
     }
 }, true);
+
+// TESTVERSION: "Teil 2 von 75" mit Vor und Zurück auf der Buchseite.
+async function neighbours(page, api, id, item, current) {
+    const near = await api.getJSON(api.getUrl('Buecher/Nachbarn/' + id)).catch(() => null);
+    if (!current() || !near || near.Count < 2) return;
+    const de = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('de');
+    const row = document.createElement('div');
+    row.className = 'buecherNachbarn';
+    row.style.cssText = 'display:flex;gap:1em;align-items:center;flex-wrap:wrap;margin:.6em 0';
+    const link = (to, text) => {
+        if (!to) return;
+        const a = document.createElement('a');
+        a.className = 'emby-button button-link';
+        a.style.color = 'inherit';
+        a.href = '#/details?id=' + to.Id + '&serverId=' + item.ServerId;
+        a.textContent = text;
+        a.title = to.Name;
+        row.append(a);
+    };
+    link(near.Previous, '‹ ' + (de ? 'Voriger' : 'Previous'));
+    const middle = document.createElement('span');
+    middle.textContent = de ? `Teil ${near.Position} von ${near.Count}` : `Part ${near.Position} of ${near.Count}`;
+    row.append(middle);
+    link(near.Next, (de ? 'Nächster' : 'Next') + ' ›');
+    page.querySelector('.mainDetailButtons').after(row);
+}
 
 // Versionsmenü an derselben Stelle und im selben Stil wie bei Filmen.
 function versionMenu(page, id, list) {
