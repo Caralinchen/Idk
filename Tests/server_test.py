@@ -113,6 +113,9 @@ for flat in (False, True):
     wait(f"Umbau {flat}", lambda: ("Mondreihe" in names("Folder")) != flat and set(names("Book").values()) == ids or None, 120)
     time.sleep(5)
     assert set(names("Book").values()) == ids and ({"Mondreihe", "stille_naechte"} <= set(names("Folder"))) != flat
+# Neu angelegte Bücher heißen wie die Datei, bis der Scan ihre Angaben gelesen hat.
+wait("Titel nach dem Umbau", lambda: {"Neumond", "Vollmond", "erste nacht", "zweite nacht"} <= set(names("Book")) or None, 60)
+time.sleep(3)
 fan = call(f"Items?userId={login['User']['Id']}&parentId={names('Folder')['Fanfiction']}&sortBy=SortName")["Items"]
 order = [b["Name"] for b in fan]
 assert "erste nacht" in order and order.index("Vollmond") == order.index("Neumond") + 1 and len(order) == 7, order
