@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Buecher.Html;
 using Jellyfin.Plugin.Buecher.Series;
@@ -19,7 +20,13 @@ public sealed partial class BookFolder
     private static readonly string[] _audio = [".mp3", ".m4a", ".m4b", ".flac", ".ogg", ".opus", ".aac", ".wav", ".wma"];
     private static readonly EnumerationOptions _deep = new() { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true };
 
+    // Beim Scan fragt jedes Buch nach seinem Ordner. Ohne Merken würde ein Ordner mit 75 Büchern 75-mal gelesen.
+    private static readonly ConcurrentDictionary<string, (DateTime Until, BookFolder Folder)> _known = new(StringComparer.Ordinal);
+
     private BookFolder(string path) => Path = path;
+
+    /// <summary>Gets or sets, wie lange ein gelesener Ordner gilt.</summary>
+    public static TimeSpan Remember { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>Gets or sets die Ordner der Bibliotheken. Weiter oben wird nie gesucht.</summary>
     public static Func<IReadOnlyList<string>> Roots { get; set; } = () => [];
@@ -34,6 +41,11 @@ public sealed partial class BookFolder
 
     public static BookFolder Read(string path)
     {
+        if (_known.TryGetValue(path, out var known) && known.Until > DateTime.UtcNow)
+        {
+            return known.Folder;
+        }
+
         var folder = new BookFolder(path);
         try
         {
@@ -44,8 +56,15 @@ public sealed partial class BookFolder
             // Nicht lesbar, dann gilt jede Datei für sich.
             folder.Books.Clear();
             folder.Own.Clear();
+            return folder;
         }
 
+        if (_known.Count > 2000)
+        {
+            _known.Clear();
+        }
+
+        _known[path] = (DateTime.UtcNow + Remember, folder);
         return folder;
     }
 

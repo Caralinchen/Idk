@@ -10,6 +10,8 @@ namespace Jellyfin.Plugin.Buecher.Html;
 /// <summary>Bringt Jellyfin bei, HTML-Dateien in Bücher-Bibliotheken als Bücher zu erkennen.</summary>
 public class HtmlBookResolver : ItemResolver<Book>
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Until, string? Path)> _index = new(StringComparer.Ordinal);
+
     public override ResolverPriority Priority => ResolverPriority.Plugin;
 
     /// <summary>Entscheidet, ob eine Datei ein eigenes Buch ist. Kapitel und gespeicherte Beigaben sind es nicht.</summary>
@@ -34,7 +36,7 @@ public class HtmlBookResolver : ItemResolver<Book>
                 return false;
             }
 
-            var index = new[] { "index.html", "index.htm" }.Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists);
+            var index = IndexOf(folder);
             if (index is not null)
             {
                 return string.Equals(index, path, StringComparison.OrdinalIgnoreCase);
@@ -44,6 +46,24 @@ public class HtmlBookResolver : ItemResolver<Book>
         }
 
         return true;
+    }
+
+    // Alle Dateien eines Ordners fragen nach derselben index.html, auf einem Netzlaufwerk ist das teuer.
+    private static string? IndexOf(string folder)
+    {
+        if (_index.TryGetValue(folder, out var known) && known.Until > DateTime.UtcNow)
+        {
+            return known.Path;
+        }
+
+        if (_index.Count > 2000)
+        {
+            _index.Clear();
+        }
+
+        var index = new[] { "index.html", "index.htm" }.Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists);
+        _index[folder] = (DateTime.UtcNow + Reading.BookFolder.Remember, index);
+        return index;
     }
 
     protected override Book? Resolve(ItemResolveArgs args)
