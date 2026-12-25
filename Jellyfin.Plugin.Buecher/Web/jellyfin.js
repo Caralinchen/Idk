@@ -85,6 +85,9 @@ function tagRows(page, item, details, current) {
         values.className = 'focuscontainer-x MuiBox-root';
         label.textContent = de && german[d.Label] || d.Label;
         const list = d.Label === 'Stats' ? d.Values[0].split(/\s+(?=[A-Z][a-z]+: )/) : d.Values;
+        // Ungefähre Lesezeit bei 220 Wörtern pro Minute.
+        const words = d.Label === 'Stats' && Number((d.Values[0].match(/Words: ([\d,]+)/) || [])[1]?.replace(/,/g, ''));
+        if (words) { const minutes = Math.max(1, Math.round(words / 220)); list.push((de ? 'Lesezeit: etwa ' : 'Reading time: about ') + (minutes < 90 ? minutes + ' min' : Math.round(minutes / 60) + (de ? ' Std.' : ' h'))); }
         list.forEach((value, i) => {
             const part = document.createElement('span'), link = document.createElement('a');
             // Bei "Part 1 of Serie" führt der Name der Serie zu allen Teilen.
@@ -266,6 +269,14 @@ window.buecherregalPlayer = async () => class {
         if (e.origin !== location.origin || e.source !== this.frame?.contentWindow || e.data?.buecherregal === undefined) return;
         this.percent = Number(e.data.prozent) || 0;
         if (e.data.buecherregal === 'zu') this.stop();
+        if (e.data.buecherregal === 'weiter') this.follow(e.data.id);
+    }
+
+    // Der nächste Teil öffnet sich im selben Reader, dahinter wechselt die Buchseite mit.
+    async follow(id) {
+        const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
+        location.replace('#/details?id=' + id + '&serverId=' + item.ServerId);
+        return this.play({ items: [item], startPositionTicks: item.UserData?.PlaybackPositionTicks || 0 });
     }
 
     close() {

@@ -60,7 +60,8 @@ async function start() {
     try { token = window.parent.ApiClient?.accessToken(); } catch { /* andere Herkunft */ }
     try {
         const user = await (await api('Users/Me')).json();
-        const [item, all, list] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json()), api('Buecher/Versionen/' + encodeURIComponent(id)).then(r => r.json())]);
+        const [item, all, list, near, marks] = await Promise.all([api(`Items/${encodeURIComponent(id)}?userId=${user.Id}`).then(r => r.json()), api('Buecher/Lesestand').then(r => r.json()), api('Buecher/Versionen/' + encodeURIComponent(id)).then(r => r.json()),
+            api('Buecher/Nachbarn/' + encodeURIComponent(id)).then(r => r.json()).catch(() => null), api('Buecher/Lesezeichen/' + encodeURIComponent(id)).then(r => r.json()).catch(() => [])]);
         const wanted = query.get('version') ?? list.Selected;
         const version = list.Versions.some(v => v.Id === wanted) ? wanted : '';
         // Von vorn, wenn es gewünscht ist oder das Buch in Jellyfin als gelesen markiert wurde.
@@ -72,13 +73,14 @@ async function start() {
             last = { Position: position, Percent: percent, Version: version };
             return api('Buecher/Lesestand/' + item.Id, { method: 'PUT', json: last, keepalive: !!final });
         };
-        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView }, last, save, async finished => {
+        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView, next: near?.Next, series: item.SeriesName, marks, keepMarks: m => api('Buecher/Lesezeichen/' + item.Id, { method: 'PUT', json: m }).then(r => r.json()) }, last, save, async (finished, follow) => {
             if (finished) {
                 try {
                     await api('Buecher/Lesestand/' + item.Id, { method: 'DELETE' });
                     await api(`UserPlayedItems/${item.Id}?userId=${user.Id}`, { method: 'POST' });
                 } catch { /* bleibt ungelesen */ }
             }
+            if (follow) return window.parent.postMessage({ buecherregal: 'weiter', prozent: 100, id: follow }, location.origin);
             tell(finished ? 100 : last?.Percent || 0);
         });
     } catch (e) {

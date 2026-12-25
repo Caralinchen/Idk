@@ -127,7 +127,7 @@ with sync_playwright() as p:
                 continue
             box.first.wait_for(timeout=15000)
             rows = box.evaluate_all("b => Object.fromEntries(b.map(t => [t.dataset.angabe, t.querySelector('.detailsGroupItem > div').textContent]))")
-            assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1", rows
+            assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1, Reading time: about 6 min", rows
             assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Tom | Vol, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
             assert rows["Series"] == "Nachtreihe (Part 2)", rows
             if name != "Sternweg":
@@ -222,6 +222,58 @@ with sync_playwright() as p:
         assert call("Buecher/Ansicht", token=token) == {"Mode": "scrollen", "Theme": "dunkel", "Size": 160, "Own": True}
         assert call("Buecher/Ansicht", token=admin)["Own"] is False
         print("Bevorzugte Ansicht übernommen")
+        # TESTVERSION: nächster Teil, Lesezeichen, Manga und Doppelseite
+        def open_book(name):
+            found = next(b["Id"] for b in books if b["Name"] == name)
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={found}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text=name).first.wait_for(timeout=30000)
+            page.wait_for_timeout(1500)
+            page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
+            return found, page.frame_locator("#buecherregalReader")
+        comic, reader = open_book("Heftreihe 001")
+        reader.locator(".stage img").first.wait_for(timeout=20000)
+        def where():
+            page.wait_for_timeout(700)
+            return reader.locator("output").inner_text(), reader.locator(".stage img").evaluate_all("i => i.map(x => x.alt)")
+        page.evaluate("document.querySelector('#buecherregalReader').contentWindow.focus()")
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Manga: rechts nach links").click()
+        reader.locator("button", has_text="Doppelseite").click()
+        reader.locator("button", has_text="Schließen").first.click()
+        while where()[0] != "0 %":
+            reader.locator('[aria-label="Zurückblättern"]').click()
+        assert where()[1] == ["Seite 1"], where()
+        reader.locator(".stage").click(position={"x": 60, "y": 300})
+        print("Manga-Doppelseite:", where())
+        assert where() == ("100 %", ["Seite 3", "Seite 2"]), where()
+        page.screenshot(path="dist/bilder/idee-manga.png")
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator("button", has_text="Diese Stelle merken").click()
+        reader.locator(".marke").first.wait_for(timeout=5000)
+        page.screenshot(path="dist/bilder/idee-lesezeichen.png")
+        assert len(call(f"Buecher/Lesezeichen/{comic}", token=token)) == 1 and call(f"Buecher/Lesezeichen/{comic}", token=admin) == []
+        reader.locator("button", has_text="Schließen").first.click()
+        reader.locator(".stage").click(position={"x": 1040, "y": 300})
+        assert where()[1] == ["Seite 1"], where()
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator(".marke button").first.click()
+        assert where()[1] == ["Seite 3", "Seite 2"], where()
+        print("Lesezeichen angesprungen")
+        reader.locator(".weiter button").wait_for(timeout=5000)
+        page.screenshot(path="dist/bilder/idee-weiter.png")
+        print("Angebot:", reader.locator(".weiter button").inner_text())
+        reader.locator(".weiter button").click()
+        page.wait_for_function("id => !location.hash.includes(id)", arg=comic, timeout=10000)
+        reader.locator(".title", has_text="Heftreihe 002").wait_for(timeout=15000)
+        reader.locator(".stage img").first.wait_for(timeout=15000)
+        done = call(f"Users/{login['User']['Id']}/Items/{comic}", token=token)["UserData"]
+        assert done["Played"], done
+        near = call(f"Buecher/Nachbarn/{next(b['Id'] for b in books if b['Name'] == 'Heftreihe 002')}", token=token)
+        assert near["Previous"]["Id"] == comic and near["Next"] is None and near["Count"] == 2, near
+        page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        assert "Heftreihe 002" in page.locator("#itemDetailPage:not(.hide) .itemName").first.inner_text()
+        print("Nächster Teil geöffnet, voriger als gelesen markiert")
         # Übersicht: Titel oben, Serie darunter, am PC und am Handy
         fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
         phone = p.chromium.launch().new_context(**p.devices["Pixel 7"]).new_page()

@@ -149,6 +149,21 @@ public class BuecherController : ControllerBase
         return File(file.Data, file.Type);
     }
 
+    [HttpGet("Nachbarn/{itemId}")]
+    [Authorize]
+    public ActionResult<NeighbourList> GetNeighbours([FromRoute, Required] Guid itemId, [FromServices] Neighbours neighbours)
+        => UserId() is not { } user ? Forbid() : neighbours.Find(user, itemId) is { } list ? list : NotFound();
+
+    [HttpGet("Lesezeichen/{itemId}")]
+    [Authorize]
+    public ActionResult<List<Bookmark>> GetBookmarks([FromRoute, Required] Guid itemId, [FromServices] BookmarkStore marks)
+        => UserId() is not { } user ? Forbid() : _books.Versions(user, itemId) is null ? NotFound() : marks.Get(user, itemId);
+
+    [HttpPut("Lesezeichen/{itemId}")]
+    [Authorize]
+    public ActionResult<List<Bookmark>> SetBookmarks([FromRoute, Required] Guid itemId, [FromBody, Required] List<Bookmark> list, [FromServices] BookmarkStore marks)
+        => UserId() is not { } user ? Forbid() : _books.Versions(user, itemId) is null ? NotFound() : marks.Set(user, itemId, list);
+
     /// <summary>Liefert die Ansicht des angemeldeten Benutzers.</summary>
     [HttpGet("Ansicht")]
     [Authorize]
