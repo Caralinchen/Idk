@@ -25,9 +25,10 @@ const address = (ticket, name) => `${base}Buecher/Inhalt/${ticket}/${name.split(
 
 export async function openReader(book, saved, save, onClose) {
     const settings = { theme: colors[book.view.Theme] ? book.view.Theme : 'hell', size: book.view.Size || 110, scroll: book.view.Mode === 'scrollen' };
-    let keeping;
-    // Mehrere Klicks auf A+ ergeben nur eine Anfrage.
-    const keep = () => { clearTimeout(keeping); keeping = setTimeout(() => book.keepView({ Mode: settings.scroll ? 'scrollen' : 'blaettern', Theme: settings.theme, Size: settings.size }), 300); };
+    // Nacheinander speichern, damit bei schnellen Klicks der letzte gilt, und sofort, falls das Buch gleich geschlossen wird.
+    const keep = () => { latest = { Mode: settings.scroll ? 'scrollen' : 'blaettern', Theme: settings.theme, Size: settings.size }; if (!busy) send(); };
+    let latest = null, busy = false;
+    async function send() { busy = true; while (latest) { const view = latest; latest = null; await book.keepView(view); } busy = false; }
     let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, jump = saved && !saved.Position ? saved.Percent : 0, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
