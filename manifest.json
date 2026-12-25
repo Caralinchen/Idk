@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.15.0.0",
+        "changelog": "- Übersicht: Der Buchtitel steht oben, die Serie darunter\n- Teile einer Fanfiction-Serie erscheinen einzeln im Ordner \"Fanfiction\" und bleiben über den Sortiernamen zusammen (abschaltbar)\n- Fassungen wie \"Titel - Autor (12345678) (ohne Cover)\" stehen im Versionsmenü und nicht mehr als doppelte Bücher da",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.15.0.0/buecherregal_1.15.0.0.zip",
+        "checksum": "705ec68db6707f7fd81d6cc07e32eb32",
+        "timestamp": "2026-12-25T20:31:41Z"
+      },
+      {
         "version": "1.14.0.0",
         "changelog": "- Fanfiction bekommt automatisch das Genre \"Fanfiction\". Tags, die bei EPUB doppelt als Genre standen, entfallen dort",
         "targetAbi": "12.4.0.0",
