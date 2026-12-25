@@ -101,12 +101,15 @@ public static partial class FanfictionInfo
         if (details.Count > 0)
         {
             twice.Add("Fanworks");
+
+            // So heißt "Creator Chose Not To Use Archive Warnings" in den EPUB-Angaben.
+            twice.Add("Choose Not To Use Archive Warnings");
             twice.UnionWith(tags);
             twice.UnionWith(details.SelectMany(d => d.Values).Where(v => v.Contains('|', StringComparison.Ordinal) && tags.Contains(Clean(v), StringComparer.OrdinalIgnoreCase))
                 .SelectMany(v => v.Split('|').SelectMany(p => new[] { p, p.Trim() }).Append(v)));
         }
 
-        var result = genres.Where(g => !twice.Contains(g)).Prepend(Genre).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var result = genres.Where(g => !twice.Contains(g) && !twice.Contains(WebUtility.HtmlDecode(WebUtility.HtmlDecode(g)).Trim())).Prepend(Genre).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return result.Length == genres.Count && result.All(g => genres.Contains(g, StringComparer.OrdinalIgnoreCase)) ? null : result;
     }
 

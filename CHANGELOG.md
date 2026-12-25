@@ -2,6 +2,7 @@
 
 ## 1.16.1.0
 - Auch Fanfiction als EPUB oder PDF wird nicht mehr bei Buchkatalogen gesucht, bisher galt das nur für HTML
+- Reste wie `&lt;3` verschwinden aus den Genres
 
 ## 1.16.0.0
 - Jeder Benutzer hat seine eigene Ansicht beim Lesen, auf allen Geräten gleich: unter Einstellungen → Bücher lesen oder mit "Aa" im Reader
