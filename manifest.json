@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.10.0.0",
+        "changelog": "- Fanfiction von Archive of Our Own zeigt auf der Buchseite einen Kasten mit Rating, Fandoms, Figuren, Tags und Statistik, bei EPUB, HTML und PDF\n- Ein Klick auf einen Tag zeigt alle Bücher mit diesem Tag",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.10.0.0/buecherregal_1.10.0.0.zip",
+        "checksum": "d01b25483ab2215da9df100f68c15131",
+        "timestamp": "2026-12-25T12:20:02Z"
+      },
+      {
         "version": "1.9.0.0",
         "changelog": "- Versionsmenü auf der Buchseite wie bei Filmen, zum Beispiel EPUB, HTML und PDF aus dem Ordner \"Weitere Versionen\"\n- Beim Wechsel der Version geht es ungefähr an derselben Stelle weiter",
         "targetAbi": "12.4.0.0",
