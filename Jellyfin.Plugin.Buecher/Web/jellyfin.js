@@ -156,6 +156,28 @@ async function pdfDetails(api, id, version) {
     return details;
 }
 
+// Jellyfin schreibt bei Büchern die Serie groß und den Titel klein darunter. Hier steht der Titel oben.
+function titleFirst(card) {
+    const first = card.querySelector('.cardText-first'), second = first?.nextElementSibling;
+    if (!second?.classList.contains('cardText-secondary')) return;
+    const top = first.textContent.trim(), below = second.textContent.trim();
+    // Nur tauschen, wenn unten wirklich der Titel steht und nicht etwa das Jahr.
+    if (top === below || ![...card.querySelectorAll('[aria-label]')].some(x => x.getAttribute('aria-label').trim() === below)) return;
+    const title = [...second.childNodes];
+    second.append(...first.childNodes);
+    first.append(...title);
+}
+new MutationObserver(changes => {
+    const cards = new Set();
+    for (const { addedNodes } of changes) for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const card = node.closest('.card[data-type="Book"]');
+        if (card) cards.add(card);
+        else node.querySelectorAll('.card[data-type="Book"]').forEach(c => cards.add(c));
+    }
+    cards.forEach(titleFirst);
+}).observe(document.documentElement, { childList: true, subtree: true });
+
 window.buecherregalPlayer = async () => class {
     constructor({ events, loading }) {
         this.name = 'Bücherregal';

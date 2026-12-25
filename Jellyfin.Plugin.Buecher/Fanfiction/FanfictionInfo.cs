@@ -83,7 +83,10 @@ public static partial class FanfictionInfo
 
     /// <summary>True, wenn die Datei von Archive of Our Own stammt oder in einem Ordner "Fanfiction" liegt.</summary>
     public static bool IsFanfiction(string path, IReadOnlyList<FanfictionDetail> details)
-        => details.Count > 0 || (Path.GetDirectoryName(path) ?? string.Empty).Split('/', '\\').Any(f => FolderRegex().IsMatch(f));
+        => details.Count > 0 || IsFanfictionFolder(Path.GetDirectoryName(path) ?? string.Empty);
+
+    /// <summary>True, wenn der Ordner "Fanfiction" heißt oder darin liegt.</summary>
+    public static bool IsFanfictionFolder(string folder) => folder.Split('/', '\\').Any(f => FolderRegex().IsMatch(f));
 
     /// <summary>
     /// Setzt das Genre "Fanfiction". Bei EPUB trägt Jellyfin jeden Tag auch als Genre ein, diese doppelten entfallen.

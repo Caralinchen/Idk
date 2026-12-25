@@ -198,10 +198,11 @@ public sealed partial class BookFolder
     {
         public static Title Of(string file)
         {
+            // Der Zusatz kann auch hinter der Archivnummer stehen: "Titel - Autor (12345678) (ohne Cover)".
             var name = SeriesParser.WithoutArchiveEnd(Stem(file));
             while (NoteRegex().Match(name) is { Success: true, Index: > 0 } note)
             {
-                name = name[..note.Index];
+                name = SeriesParser.WithoutArchiveEnd(name[..note.Index]);
             }
 
             var m = NumberRegex().Match(name);

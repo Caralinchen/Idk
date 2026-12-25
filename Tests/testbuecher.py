@@ -51,3 +51,9 @@ for path, title in (("01 - Anfang", "Anfang"), ("02 - Ende", "Ende"), ("Kurzgesc
 epub("Reihen/Zwei Formate/Zwei Formate.epub", "Zwei Formate", "Testautorin")
 page("Reihen/Zwei Formate/Zwei Formate.html")
 page("Reihen/Nurhtml/Nurhtml.html")
+# Serie mit EPUB als Hauptdatei und Fassungen, deren Zusatz hinter der Archivnummer steht
+for number, title in (("01", "Neumond"), ("02", "Vollmond")):
+    name = f"{number} - {title} - Anonym (5311208{number[1]})"
+    epub(f"Fanfiction/Mondreihe/{name}.epub", title, "Anonym", body=box(["Luna"]))
+    epub(f"Fanfiction/Mondreihe/Weitere Versionen/{name} (ohne Cover).epub", title, "Anonym", body=box(["Luna"]))
+    page(f"Fanfiction/Mondreihe/Weitere Versionen/{name}.html")

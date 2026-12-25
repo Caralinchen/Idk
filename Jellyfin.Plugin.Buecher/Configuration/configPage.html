@@ -50,6 +50,10 @@
                     <div class="fieldDescription">Setzt den Sortiertitel auf „Reihe 001 Titel“.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="FlattenFanfiction"><span>Fanfiction-Serien als einzelne Bücher zeigen</span></label>
+                    <div class="fieldDescription">Alle Teile stehen direkt im Ordner „Fanfiction“, nach Serie sortiert. Ohne Haken bekommt jede Serie einen Ordner. Wirkt nach dem nächsten Scan.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" id="LoadBlurb"><span>Klappentexte laden</span></label>
                     <div class="fieldDescription">Nur, wenn das Buch noch keine Beschreibung hat.</div>
                 </div>
@@ -64,7 +68,7 @@
     <script type="text/javascript">
         (function () {
             var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
-            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'LoadBlurb', 'SearchByTitle'];
+            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'FlattenFanfiction', 'LoadBlurb', 'SearchByTitle'];
             var choices = ['ReaderMode', 'ReaderTheme', 'ReaderSize'];
             var page = document.querySelector('#BuecherregalPage');
             page.addEventListener('pageshow', function () {

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.15.0.0
+- Übersicht: Der Buchtitel steht oben, die Serie darunter
+- Teile einer Fanfiction-Serie erscheinen einzeln im Ordner "Fanfiction" und bleiben über den Sortiernamen zusammen (abschaltbar)
+- Fassungen wie "Titel - Autor (12345678) (ohne Cover)" stehen im Versionsmenü und nicht mehr als doppelte Bücher da
+
 ## 1.14.0.0
 - Fanfiction bekommt automatisch das Genre "Fanfiction". Tags, die bei EPUB doppelt als Genre standen, entfallen dort
 

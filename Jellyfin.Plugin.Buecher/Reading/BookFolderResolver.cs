@@ -68,6 +68,7 @@ public class BookFolderResolver : IItemResolver, IMultiItemResolver
         var versions = BookFolder.VersionsAbove(parent.Path);
         versions.UnionWith(folder.Books.SelectMany(b => b.Skip(1)));
 
+        var flatten = Plugin.Options.FlattenFanfiction && Fanfiction.FanfictionInfo.IsFanfictionFolder(parent.Path);
         var rest = new List<FileSystemMetadata>();
         var show = new List<string>();
         foreach (var file in files)
@@ -86,6 +87,11 @@ public class BookFolderResolver : IItemResolver, IMultiItemResolver
             {
                 // "Weitere Versionen" ohne Hauptbuch darüber: Die Bücher rücken eine Ebene nach oben.
                 show.AddRange(BookFolder.Read(file.FullName).Books.Select(b => b[0]));
+            }
+            else if (flatten && SeriesParts(file.FullName, versions) is { Count: > 0 } parts)
+            {
+                // Eine Fanfiction-Serie braucht keinen eigenen Ordner, der Sortiername hält die Teile zusammen.
+                show.AddRange(parts);
             }
             else if (versions.Count == 0 || BookFolder.Below(file.FullName) is not { Count: > 0 } inside || !inside.All(versions.Contains) || BookFolder.HasAudio(file.FullName))
             {
@@ -115,6 +121,25 @@ public class BookFolderResolver : IItemResolver, IMultiItemResolver
 
         result.ExtraFiles = rest;
         return result;
+    }
+
+    // Alle Teile, wenn in dem Ordner nur eine Serie mit ihren Fassungen liegt, sonst eine leere Liste.
+    private static List<string> SeriesParts(string path, HashSet<string> versions)
+    {
+        if (BookFolder.HasAudio(path))
+        {
+            return [];
+        }
+
+        var folder = BookFolder.Read(path);
+        var books = folder.Books;
+        if (books.Count == 0)
+        {
+            var filled = Directory.EnumerateDirectories(path).Where(d => BookFolder.Below(d).Count > 0).ToList();
+            books = filled.Count == 1 && IsPlainSide(filled[0]) && !File.Exists(Path.Combine(filled[0], ".ignore")) ? BookFolder.Read(filled[0]).Books : [];
+        }
+
+        return books.Count > 1 && folder.Own.Count == 0 && !books.Exists(b => versions.Contains(b[0])) ? books.ConvertAll(b => b[0]) : [];
     }
 
     // Ein Ordner wie "Weitere Versionen" oder "PDF", in dem nur Bücher und keine weiteren Ordner mit Büchern liegen.

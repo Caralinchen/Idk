@@ -54,7 +54,7 @@ def ready():
     found = {(i.get("SeriesName"), i.get("IndexNumber")) for i in items}
     # Auch auf die Antworten der Kataloge warten. Fehlen sie, zählt nur der Teil ohne Internet.
     done = sum(bool(i.get("ProviderIds")) for i in items) >= 4 or time.time() > deadline
-    return items if len(items) == 20 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
+    return items if len(items) == 22 and {("Harry Potter", 1), ("Testreihe", 3)} <= found and done else None
 deadline = time.time() + 120
 try:
     books = wait("Bücher mit Reihe", ready, 240)
@@ -100,9 +100,23 @@ time.sleep(5)
 again = call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Book")["Items"]
 assert {b["Id"] for b in again} == {b["Id"] for b in books}, [b["Name"] for b in again]
 folders = [f["Name"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder")["Items"]]
-assert not {"Weitere Versionen", "PDF", "Kurzgeschichten", "Einzelstern", "Zwei Formate", "Nurhtml"} & set(folders) and {"stille_naechte", "Meine Serie"} <= set(folders), folders
+assert not {"Weitere Versionen", "PDF", "Kurzgeschichten", "Einzelstern", "Zwei Formate", "Nurhtml", "stille_naechte", "Mondreihe"} & set(folders) and "Meine Serie" in folders, folders
 menu = lambda text: next([v["Name"] for v in call(f"Buecher/Versionen/{b['Id']}")["Versions"]] for b in books if text in b["Name"])
-assert [menu(n) for n in ("Anfang", "Ende", "Bonus", "Einzelstern", "Zwei Formate", "Nurhtml", "erste nacht")] == [["EPUB", "PDF"], ["EPUB"], ["EPUB"], ["HTML"], ["EPUB", "HTML", "PDF"], ["HTML", "PDF"], ["HTML"]]
+assert [menu(n) for n in ("Anfang", "Ende", "Bonus", "Einzelstern", "Zwei Formate", "Nurhtml", "erste nacht", "Neumond", "Vollmond")] == [["EPUB", "PDF"], ["EPUB"], ["EPUB"], ["HTML"], ["EPUB", "HTML", "PDF"], ["HTML", "PDF"], ["HTML"], ["EPUB", "EPUB (ohne Cover)", "HTML"], ["EPUB", "EPUB (ohne Cover)", "HTML"]]
+# Serienordner lassen sich zurückholen und wieder auflösen, ohne dass ein Buch verloren geht.
+config_path = f"Plugins/{plugin['Id']}/Configuration"
+names = lambda kind: {f["Name"]: f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes={kind}")["Items"]}
+ids = {b["Id"] for b in books}
+for flat in (False, True):
+    call(config_path, "POST", {**call(config_path), "FlattenFanfiction": flat})
+    call("Library/Refresh", "POST")
+    wait(f"Umbau {flat}", lambda: ("Mondreihe" in names("Folder")) != flat and set(names("Book").values()) == ids or None, 120)
+    time.sleep(5)
+    assert set(names("Book").values()) == ids and ({"Mondreihe", "stille_naechte"} <= set(names("Folder"))) != flat
+fan = call(f"Items?userId={login['User']['Id']}&parentId={names('Folder')['Fanfiction']}&sortBy=SortName")["Items"]
+order = [b["Name"] for b in fan]
+assert "erste nacht" in order and order.index("Vollmond") == order.index("Neumond") + 1 and len(order) == 7, order
+print("Serien aufgelöst", order)
 print("Ordnerregeln stimmen", folders)
 assert [p["Name"] for p in html["Erfundenes Moor"]["People"]] == ["Testautor"]
 opened = call(f"Buecher/Oeffnen/{html['Erfundenes Moor']['Id']}")

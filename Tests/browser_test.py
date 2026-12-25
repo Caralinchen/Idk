@@ -209,6 +209,31 @@ with sync_playwright() as p:
         assert {"Dunkel", "Blättern"} <= set(pressed), pressed
         leave(reader)
         print("Bevorzugte Ansicht übernommen")
+        # Übersicht: Titel oben, Serie darunter, am PC und am Handy
+        fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
+        phone = p.chromium.launch().new_context(**p.devices["Pixel 7"]).new_page()
+        phone.goto(f"{URL}/web/")
+        phone.wait_for_selector("input[type=password]", state="attached", timeout=60000)
+        if not phone.locator("#txtManualName").is_visible():
+            phone.locator(".btnManual").click()
+        phone.fill("#txtManualName", "leser")
+        phone.fill("#txtManualPassword", "leser-nur-ci")
+        phone.keyboard.press("Enter")
+        phone.wait_for_function("location.hash.includes('home')", timeout=60000)
+        phone.wait_for_timeout(3000)
+        library = call(f"Users/{login['User']['Id']}/Views", token=token)["Items"][0]["Id"]
+        for view, label in ((page, "pc"), (phone, "handy")):
+            for target in (f"#/list?parentId={fan}&serverId={server}", f"#/books?topParentId={library}&collectionType=books"):
+                view.evaluate("h => { location.hash = h; }", target)
+                view.wait_for_timeout(4000)
+                if "books" in target and not view.locator(".page:not(.hide) .card[data-type=Book]").count():
+                    continue
+                texts = view.locator(".page:not(.hide) .card[data-type=Book]").evaluate_all("c => c.map(x => [...x.querySelectorAll('.cardText')].map(t => t.textContent.trim()))")
+                pairs = {t[0]: t[1] for t in texts if len(t) > 1}
+                assert "Neumond" in pairs and pairs["Neumond"] != "Neumond", (label, target, texts)
+                assert not any(t[0].lower() in ("nachtreihe", "mondreihe", "stille naechte") for t in texts), (label, texts)
+                view.screenshot(path=f"dist/bilder/karten-{label}.png")
+                print("Karten", label, target[:7], list(pairs.items())[:3])
     except Exception:
         page.screenshot(path="dist/bilder/fehler.png")
         print(page.url)
