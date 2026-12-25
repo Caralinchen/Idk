@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.13.1.0",
+        "changelog": "- Buchseite und Scan sind bei Ordnern mit vielen HTML-Büchern viel schneller",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.13.1.0/buecherregal_1.13.1.0.zip",
+        "checksum": "90ef32ff1dd2ddf3b61d46ed64399253",
+        "timestamp": "2026-12-25T15:45:38Z"
+      },
+      {
         "version": "1.13.0.0",
         "changelog": "- Bevorzugte Ansicht in den Plugin-Einstellungen: Blättern oder Scrollen, Farben und Schriftgröße",
         "targetAbi": "12.4.0.0",
