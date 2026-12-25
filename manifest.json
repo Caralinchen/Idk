@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.13.2.0",
+        "changelog": "- Tags mit senkrechtem Strich wie \"Tom Riddle | Voldemort\" werden nicht mehr in zwei Hälften zerlegt",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.13.2.0/buecherregal_1.13.2.0.zip",
+        "checksum": "5915b951fc82ce2197eeaddcc6dfc223",
+        "timestamp": "2026-12-25T15:57:48Z"
+      },
+      {
         "version": "1.13.1.0",
         "changelog": "- Buchseite und Scan sind bei Ordnern mit vielen HTML-Büchern viel schneller",
         "targetAbi": "12.4.0.0",
