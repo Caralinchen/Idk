@@ -260,6 +260,7 @@ with sync_playwright() as p:
         reader.locator(".stage iframe").first.wait_for(state="attached", timeout=20000)
         page.wait_for_timeout(1500)
         reader.locator('[aria-label="Kommentare"]').click()
+        reader.locator(".kommentar").first.wait_for(timeout=10000)
         assert reader.locator(".kommentar").count() == 3
         reader.locator(".sheet textarea").fill("Schöne Stelle")
         reader.locator(".sheet textarea").press("ArrowRight")
