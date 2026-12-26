@@ -34,3 +34,18 @@ h2{font-size:1.2rem;line-height:1.2}
 .kommentar{padding:.8rem 0;border-top:1px solid #8883}.kommentar small{opacity:.75}
 .kommentar .text{margin:.3rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .sheet .kommentar button{display:inline-block;width:auto;border:0;padding:.5rem .8rem .5rem 0;font-size:.85rem;text-decoration:underline;opacity:.85}
+.weiter{position:absolute;left:0;right:0;bottom:1rem;display:flex;justify-content:center;pointer-events:none;z-index:5}
+.weiter button{pointer-events:auto;max-width:90%;padding:.8rem 1.2rem;border:0;border-radius:999px;background:#c5871a;color:#fff;font:inherit;font-weight:600;box-shadow:0 2px 12px rgba(0,0,0,.4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doppelt{display:flex;justify-content:center;align-items:center}
+.sheet .marke{display:flex;flex-wrap:wrap;align-items:stretch;border-bottom:1px solid #8883;border-left:4px solid transparent;margin:.2rem 0}
+.sheet .marke button{border:0}.sheet .marke .ziel{flex:1;width:auto;min-width:0;overflow-wrap:anywhere}.sheet .marke .klein{width:44px;text-align:center}
+.marke.gelb,p.gelb{border-left-color:#e0b000}.marke.gruen,p.gruen{border-left-color:#3f9a52}.marke.blau,p.blau{border-left-color:#3c85d8}.marke.rosa,p.rosa{border-left-color:#d8568c}
+.marke span{display:block}.marke .zitat{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.marke .notiz{font-weight:600}.marke small,.treffer small{opacity:.75}
+p.zitat{border-left:4px solid;padding-left:.6rem;overflow-wrap:anywhere}
+.suche{display:flex;gap:.5rem}.suche input{flex:1;min-width:0;padding:.6rem;border:1px solid #8886;border-radius:8px;background:transparent}
+.sheet .suche button{width:auto;border:1px solid #8886;border-radius:8px;padding:.6rem .8rem}
+.treffer button{overflow-wrap:anywhere;font-size:.92rem}.treffer mark{background:#ff8c1a;color:#000}
+.auswahl,.vorlesen{position:absolute;left:0;right:0;bottom:1rem;margin:auto;width:max-content;max-width:94%;display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;padding:.5rem;border-radius:999px;background:var(--rb);color:var(--rf);box-shadow:0 2px 14px rgba(0,0,0,.45);z-index:4}
+.auswahl button,.vorlesen button{min-width:44px;height:44px;border-radius:999px;border:1px solid #8886;background:transparent}
+.auswahl .text,.vorlesen button{padding:0 1rem}
+.auswahl .gelb{background:#ffd54a}.auswahl .gruen{background:#7bd38a}.auswahl .blau{background:#7ab8ff}.auswahl .rosa{background:#ff9ac1}

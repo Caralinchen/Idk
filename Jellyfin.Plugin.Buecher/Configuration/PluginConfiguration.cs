@@ -26,6 +26,36 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether ohne ISBN nach Titel und Autor gesucht wird.</summary>
     public bool SearchByTitle { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether die Funktion "Nächster Teil" an ist.</summary>
+    public bool NextPart { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Lesezeichen" an ist.</summary>
+    public bool Bookmarks { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Text markieren und Notizen" an ist.</summary>
+    public bool Highlights { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Suche im Buch" an ist.</summary>
+    public bool SearchInBook { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Vorlesen" an ist.</summary>
+    public bool ReadAloud { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Comic- und Manga-Ansicht" an ist.</summary>
+    public bool ComicView { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Lesezeit bei Fanfiction" an ist.</summary>
+    public bool ReadingTime { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Lesestatistik" an ist.</summary>
+    public bool Statistics { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Tags nach Länge bei Fanfiction" an ist.</summary>
+    public bool LengthTags { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether die Funktion "Fehlende Heft- und Bandnummern nachtragen" an ist.</summary>
+    public bool MissingNumbers { get; set; } = false;
+
     /// <summary>Gets or sets die Leseweise: "blaettern" oder "scrollen".</summary>
     public string ReaderMode { get; set; } = "blaettern";
 

@@ -61,6 +61,7 @@ jobs:
       - name: Test in der Jellyfin-Oberfläche
         run: |
           python3 Tests/browser_test.py
+          python3 Tests/scan_test.py dist/buecher
       - name: Bilder vom Browsertest
         if: always()
         uses: actions/upload-artifact@v4

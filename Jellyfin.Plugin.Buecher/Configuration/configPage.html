@@ -40,6 +40,47 @@
                     </select>
                     <div class="fieldDescription">Gilt für Benutzer, die noch nichts selbst gewählt haben. Jeder Benutzer stellt seine Ansicht unter „Einstellungen → Bücher lesen“ oder mit „Aa“ im Reader ein.</div>
                 </div>
+                <h3>Zusatzfunktionen</h3>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="NextPart"><span>Nächster Teil</span></label>
+                    <div class="fieldDescription">Zeigt auf der Buchseite „Teil 2 von 75“ mit Vor und Zurück und bietet am Ende eines Buchs den nächsten Teil an.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="Bookmarks"><span>Lesezeichen</span></label>
+                    <div class="fieldDescription">Im Reader unter ☰. Jeder Benutzer sieht nur seine eigenen.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="Highlights"><span>Text markieren und Notizen</span></label>
+                    <div class="fieldDescription">Text im Reader auswählen und eine Farbe antippen. Geht bei EPUB und HTML. Nur für das eigene Konto sichtbar.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="SearchInBook"><span>Suche im Buch</span></label>
+                    <div class="fieldDescription">Im Reader unter ☰, bei EPUB, HTML und PDF.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="ReadAloud"><span>Vorlesen</span></label>
+                    <div class="fieldDescription">Im Reader unter „Aa“. Benutzt die Stimmen des Geräts. Kennt das Gerät keine, erscheint der Punkt nicht.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="ComicView"><span>Comic- und Manga-Ansicht</span></label>
+                    <div class="fieldDescription">Leserichtung, Doppelseite und Ränder abschneiden. Jeder Benutzer stellt das unter „Aa“ je Serie ein.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="ReadingTime"><span>Lesezeit bei Fanfiction</span></label>
+                    <div class="fieldDescription">Schätzt auf der Buchseite die Lesezeit aus der Wortzahl.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="Statistics"><span>Lesestatistik</span></label>
+                    <div class="fieldDescription">Zählt je Benutzer Lesezeit und ausgelesene Bücher. Zu sehen unter Einstellungen → Bücher lesen, nur für einen selbst.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="LengthTags"><span>Tags nach Länge bei Fanfiction</span></label>
+                    <div class="fieldDescription">Ergänzt beim Scan Tags wie „Kurz (unter 30 min)“ und „Noch nicht fertig“ zum Filtern. Ohne Haken entfernt sie der nächste Scan wieder.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="MissingNumbers"><span>Fehlende Heft- und Bandnummern nachtragen</span></label>
+                    <div class="fieldDescription">Der nächste Scan ergänzt Nummer und Serie bei Büchern und Comics, die noch keine Nummer haben. Bei einer großen Sammlung ändert das viele Einträge auf einmal.</div>
+                </div>
                 <h3>Bibliothek</h3>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" id="DetectSeries"><span>Reihe und Band erkennen</span></label>
@@ -72,7 +113,7 @@
     <script type="text/javascript">
         (function () {
             var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
-            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'FlattenFanfiction', 'Comments', 'LoadBlurb', 'SearchByTitle'];
+            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'FlattenFanfiction', 'Comments', 'NextPart', 'Bookmarks', 'Highlights', 'SearchInBook', 'ReadAloud', 'ComicView', 'ReadingTime', 'Statistics', 'LengthTags', 'MissingNumbers', 'LoadBlurb', 'SearchByTitle'];
             var choices = ['ReaderMode', 'ReaderTheme', 'ReaderSize'];
             var page = document.querySelector('#BuecherregalPage');
             page.addEventListener('pageshow', function () {

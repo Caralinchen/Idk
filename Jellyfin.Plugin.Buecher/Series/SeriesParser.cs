@@ -105,11 +105,26 @@ public static partial class SeriesParser
             return Create(m.Groups["series"].Value, folder, m, authors);
         }
 
-        // Heft 046, Heft 1968-17: nur wenn der Ordner genauso heißt
+        // Heft 046, Heft 1968-17: nur wenn der Ordner genauso heißt. Zusätze wie "(Ehapa)" am Ordner und Jahre am Heft stören nicht.
         m = IssueRegex().Match(name);
-        if (m.Success && TextTools.Same(m.Groups["series"].Value, folder))
+        if (m.Success && folder is not null)
         {
-            return Create(m.Groups["series"].Value, folder, m, authors);
+            var series = m.Groups["series"].Value;
+            if (TextTools.Same(series, folder))
+            {
+                return Create(series, folder, m, authors);
+            }
+
+            var plain = FolderNoteRegex().Replace(folder, string.Empty);
+            if (TextTools.Same(series, plain) || TextTools.Same(IssueKindRegex().Replace(series, string.Empty), plain))
+            {
+                return Create(folder, folder, m, authors);
+            }
+
+            if (TextTools.Same(IssueYearRegex().Replace(series, string.Empty), plain))
+            {
+                return Create(series, folder, m, authors);
+            }
         }
 
         return null;
@@ -163,8 +178,17 @@ public static partial class SeriesParser
     [GeneratedRegex(@"^" + Num + @"(?:\s*[-–]\s+|\s+[-–]\s*|\.\s+)(?<name>.+)$")]
     private static partial Regex LeadingNumberRegex();
 
-    [GeneratedRegex(@"^(?<series>.+?)[\s\-]+" + Num + @"$")]
+    [GeneratedRegex(@"^(?<series>.+?)[\s\-]+" + Num + @"[a-z]?(?:\s*\([^()]+\))?$")]
     private static partial Regex IssueRegex();
+
+    [GeneratedRegex(@"\s*\([^()]*\)$")]
+    private static partial Regex FolderNoteRegex();
+
+    [GeneratedRegex(@"\s*[-–]\s*(?:Album|Heft|Sonderheft|Taschenbuch)$", RegexOptions.IgnoreCase)]
+    private static partial Regex IssueKindRegex();
+
+    [GeneratedRegex(@"\s+(?:19|20)[0-9]{2}(?:-(?:19|20)[0-9]{2})?$")]
+    private static partial Regex IssueYearRegex();
 
     [GeneratedRegex(@"^(?<series>.+?)\s+" + Num + @"\s+[-–]\s+(?<name>.+)$")]
     private static partial Regex MiddleNumberRegex();

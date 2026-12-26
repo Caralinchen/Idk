@@ -128,7 +128,7 @@ with sync_playwright() as p:
                 continue
             box.first.wait_for(timeout=15000)
             rows = box.evaluate_all("b => Object.fromEntries(b.map(t => [t.dataset.angabe, t.querySelector('.detailsGroupItem > div').textContent]))")
-            assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1", rows
+            assert rows["Characters"] == people and rows["Stats"] == "Words: 1,234, Chapters: 1/1, Reading time: about 6 min", rows
             assert rows["Additional Tags"].startswith("Slow Burn, Hurt/Comfort, happy ending <3, Tom | Vol, Erfundener Tag Nummer 0, ") and rows["Additional Tags"].endswith("Nummer 11"), rows
             assert rows["Series"] == "Nachtreihe (Part 2)", rows
             if name != "Sternweg":
@@ -285,6 +285,177 @@ with sync_playwright() as p:
             call(f"Plugins/{plugin}/Configuration", {**call(f"Plugins/{plugin}/Configuration", token=admin), "Comments": on}, admin)
             assert (len(call(path, token=token)) == 3) if on else fails(path, token=token) == 404
         print("Kommentare: geschrieben, verdeckt, geändert, gelöscht")
+        # Nächster Teil, Lesezeichen, Manga und Doppelseite
+        def open_book(name):
+            found = next(b["Id"] for b in books if b["Name"] == name)
+            page.evaluate("h => { location.hash = h; }", f"#/details?id={found}&serverId={server}")
+            page.locator("#itemDetailPage:not(.hide) .itemName", has_text=name).first.wait_for(timeout=30000)
+            page.wait_for_timeout(1500)
+            page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
+            return found, page.frame_locator("#buecherregalReader")
+        comic, reader = open_book("Heftreihe 001")
+        reader.locator(".stage img").first.wait_for(timeout=20000)
+        def where():
+            page.wait_for_timeout(700)
+            return reader.locator("output").inner_text(), reader.locator(".stage img").evaluate_all("i => i.map(x => x.alt)")
+        page.evaluate("document.querySelector('#buecherregalReader').contentWindow.focus()")
+        reader.locator("button", has_text="Aa").click()
+        reader.locator(".set button", has_text="Blättern").click()
+        page.wait_for_timeout(1500)
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Manga: rechts nach links").click()
+        reader.locator("button", has_text="Doppelseite").click()
+        reader.locator("button", has_text="Schließen").first.click()
+        while where()[0] != "0 %":
+            reader.locator('[aria-label="Zurückblättern"]').click()
+        assert where()[1] == ["Seite 1"], where()
+        reader.locator(".stage").click(position={"x": 60, "y": 300})
+        print("Manga-Doppelseite:", where())
+        assert where() == ("100 %", ["Seite 3", "Seite 2"]), where()
+        page.screenshot(path="dist/bilder/idee-manga.png")
+        assert call(f"Buecher/Versionen/{comic}", token=token)["Comic"] == {"Rtl": True, "Double": True, "Crop": False} and not call(f"Buecher/Versionen/{comic}", token=admin).get("Comic")
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator("button", has_text="Diese Stelle merken").click()
+        reader.locator(".marke").first.wait_for(timeout=5000)
+        page.screenshot(path="dist/bilder/idee-lesezeichen.png")
+        assert len(call(f"Buecher/Lesezeichen/{comic}", token=token)) == 1 and call(f"Buecher/Lesezeichen/{comic}", token=admin) == []
+        reader.locator("button", has_text="Schließen").first.click()
+        reader.locator(".stage").click(position={"x": 1040, "y": 300})
+        assert where()[1] == ["Seite 1"], where()
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator(".marke button").first.click()
+        assert where()[1] == ["Seite 3", "Seite 2"], where()
+        print("Lesezeichen angesprungen")
+        reader.locator(".weiter button").wait_for(timeout=5000)
+        page.screenshot(path="dist/bilder/idee-weiter.png")
+        print("Angebot:", reader.locator(".weiter button").inner_text())
+        reader.locator(".weiter button").click()
+        page.wait_for_function("id => !location.hash.includes(id)", arg=comic, timeout=10000)
+        reader.locator(".title", has_text="Heftreihe 002").wait_for(timeout=15000)
+        reader.locator(".stage img").first.wait_for(timeout=15000)
+        done = call(f"Users/{login['User']['Id']}/Items/{comic}", token=token)["UserData"]
+        assert done["Played"], done
+        near = call(f"Buecher/Nachbarn/{next(b['Id'] for b in books if b['Name'] == 'Heftreihe 002')}", token=token)
+        assert near["Previous"]["Id"] == comic and near.get("Next") is None and near["Count"] == 2, near
+        page.frame_locator("#buecherregalReader").locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        assert "Heftreihe 002" in page.locator("#itemDetailPage:not(.hide) .itemName").first.inner_text()
+        print("Nächster Teil geöffnet, voriger als gelesen markiert")
+        row = page.locator("#itemDetailPage:not(.hide) .buecherNachbarn")
+        row.wait_for(timeout=10000)
+        assert "Part 2 of 2" in row.inner_text(), row.inner_text()
+        page.screenshot(path="dist/bilder/idee-buchseite.png")
+        row.locator("a", has_text="Previous").click()
+        page.locator("#itemDetailPage:not(.hide) .itemName", has_text="Heftreihe 001").first.wait_for(timeout=15000)
+        print("Buchseite: Vor und Zurück geht")
+        # Ränder abschneiden
+        _, reader = open_book("Heftreihe 001")
+        reader.locator(".stage img").first.wait_for(timeout=20000)
+        size = lambda: reader.locator(".stage img").first.evaluate("i => [i.getBoundingClientRect().width, i.closest('.schnitt')?.getBoundingClientRect().width ?? null]")
+        page.wait_for_timeout(800)
+        whole = size()
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Abschneiden").click()
+        page.wait_for_timeout(800)
+        print("Ränder:", whole, "->", size())
+        assert size()[1] is not None
+        reader.locator(".set button", has_text="Scrollen").click()
+        page.wait_for_timeout(1000)
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        # Vorlesen mit nachgebauter Stimme, im Testbrowser gibt es keine echte
+        _, reader = open_book("erste nacht")
+        reader.frame_locator(".stage iframe").first.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
+        page.wait_for_timeout(800)
+        page.evaluate("""() => { const w = document.querySelector('#buecherregalReader').contentWindow; w.gesagt = [];
+            Object.defineProperty(w, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{}], speak(u) { w.gesagt.push(u.text); setTimeout(() => u.onend?.(), 20); }, cancel() {} } });
+            w.SpeechSynthesisUtterance = function (text) { this.text = text; }; }""")
+        reader.locator("button", has_text="Aa").click()
+        reader.locator("button", has_text="Ab hier vorlesen").click()
+        page.wait_for_timeout(1500)
+        said = page.evaluate("document.querySelector('#buecherregalReader').contentWindow.gesagt")
+        print("Vorgelesen:", len(said), "Absätze, zuerst:", said[0][:50])
+        assert len(said) > 1 and "Archive of Our Own" in said[0], said[:3]
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        # Suche, Markierung mit Notiz und Statistik
+        fic, reader = open_book("erste nacht")
+        text = reader.frame_locator(".stage iframe").first
+        text.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
+        page.wait_for_timeout(800)
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator(".suche input").fill("archive of")
+        reader.locator(".suche button").click()
+        reader.locator(".sheet [role=status]", has_text="Treffer").first.wait_for(timeout=10000)
+        page.wait_for_timeout(500)
+        found = reader.locator(".treffer button").count()
+        assert found >= 1
+        page.screenshot(path="dist/bilder/suche.png")
+        reader.locator(".treffer button").first.click()
+        page.wait_for_timeout(1500)
+        inside = page.locator("#buecherregalReader").element_handle().content_frame()
+        colored = "c => [...document.querySelectorAll('.stage iframe')].flatMap(f => [...(f.contentWindow.CSS.highlights.get(c) || [])].map(r => r.toString()))"
+        assert "archive of" in inside.evaluate(colored, "suche")[0].lower()
+        inside.evaluate("""() => { const d = document.querySelector('.stage iframe').contentDocument, p = [...d.querySelectorAll('p,dd,h1')].find(p => p.textContent.trim().length > 5), r = d.createRange();
+            r.selectNodeContents(p); d.getSelection().removeAllRanges(); d.getSelection().addRange(r); }""")
+        reader.locator(".auswahl .text").click(timeout=5000)
+        reader.locator(".sheet textarea").fill("Merken!")
+        page.screenshot(path="dist/bilder/notiz.png")
+        reader.locator(".sheet button", has_text="Speichern").click()
+        page.wait_for_timeout(1000)
+        mark = call(f"Buecher/Lesezeichen/{fic}", token=token)
+        assert len(mark) == 1 and mark[0]["Note"] == "Merken!" and mark[0]["Color"] == "gelb" and mark[0]["Text"], mark
+        assert call(f"Buecher/Lesezeichen/{fic}", token=admin) == []
+        assert len(inside.evaluate(colored, "gelb")) == 1
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        print("Suche und Markierung:", found, "Treffer, markiert:", mark[0]["Text"][:40])
+        page.evaluate("h => { location.hash = h; }", "#/mypreferencesmenu")
+        page.locator(".buecherAnsicht a").click(timeout=20000)
+        page.locator(".buecherStatistik strong", has_text="Insgesamt").wait_for(timeout=10000)
+        page.screenshot(path="dist/bilder/statistik.png")
+        print(page.locator(".buecherStatistik").inner_text())
+        assert "1 Buch beendet" in page.locator(".buecherStatistik").inner_text()
+        # Alle Schalter auf der Einstellungsseite aus: Danach ist davon nichts mehr zu sehen
+        switches = ["Comments", "NextPart", "Bookmarks", "Highlights", "SearchInBook", "ReadAloud", "ComicView", "ReadingTime", "Statistics"]
+        def switch(on):
+            boss.evaluate("h => { location.hash = h; }", "#/home")
+            boss.wait_for_timeout(1500)
+            boss.evaluate("h => { location.hash = h; }", "#/configurationpage?name=" + config_page)
+            boss.locator("#ReaderMode").wait_for(timeout=20000)
+            boss.wait_for_timeout(1500)
+            for name in switches:
+                assert boss.locator("#" + name).is_checked() != on, name
+                boss.locator("#" + name).evaluate("x => x.click()")
+            boss.locator("#NextPart").scroll_into_view_if_needed()
+            boss.screenshot(path="dist/bilder/schalter.png")
+            boss.locator("#BuecherregalForm button[type=submit]").click()
+            boss.wait_for_timeout(2000)
+        switch(False)
+        saved = call(f"Plugins/{plugin}/Configuration", token=admin)
+        assert not any(saved[n] for n in switches) and saved["LengthTags"] and not saved["MissingNumbers"], saved
+        page.evaluate("h => { location.hash = h; }", "#/home")
+        page.wait_for_timeout(1500)
+        _, reader = open_book("erste nacht")
+        reader.frame_locator(".stage iframe").first.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
+        page.wait_for_timeout(800)
+        area = page.locator("#itemDetailPage:not(.hide)")
+        assert area.locator(".buecherNachbarn, .buecherKommentare").count() == 0 and "Reading time" not in area.locator(".buecherTags").last.inner_text()
+        assert reader.locator('[aria-label="Kommentare"]').count() == 0
+        reader.locator('[aria-label="Inhalt"]').click()
+        reader.locator(".sheet h2").first.wait_for(timeout=5000)
+        assert reader.locator(".sheet h2").all_inner_texts() == ["Inhalt"]
+        reader.locator('[aria-label="Buch schließen"]').click(force=True)
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        _, reader = open_book("Heftreihe 001")
+        reader.locator(".stage img").first.wait_for(timeout=20000)
+        reader.locator("button", has_text="Aa").click()
+        assert reader.locator("button", has_text="Manga").count() == 0
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        switch(True)
+        assert len(call(f"Buecher/Lesezeichen/{fic}", token=token)) == 1
+        print("Alle Schalter geprüft")
         # Übersicht: Titel oben, Serie darunter, am PC und am Handy
         fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
         phone = p.chromium.launch().new_context(**p.devices["Pixel 7"]).new_page()

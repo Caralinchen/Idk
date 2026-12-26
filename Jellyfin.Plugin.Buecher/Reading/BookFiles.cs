@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.Buecher.Reading;
 public sealed record BookEntry(string Name, long Size);
 
 /// <summary>Alles, was der Reader zum Öffnen braucht.</summary>
-public sealed record OpenBook(string Kind, string Ticket, IReadOnlyList<BookEntry> Files);
+public sealed record OpenBook(string Kind, string Ticket, IReadOnlyList<BookEntry> Files, bool RightToLeft = false);
 
 /// <summary>
 /// Liefert einzelne Teile aus EPUB und CBZ, damit der Reader nicht das ganze Buch laden muss.
@@ -66,7 +66,7 @@ public sealed class BookFiles
         }
 
         var (kind, files) = Inspect(path, ex => _logger.LogWarning(ex, "Bücherregal: {Path} lässt sich nicht lesen", path));
-        return new OpenBook(kind, kind == "unknown" ? string.Empty : TicketFor(userId, itemId, path), files);
+        return new OpenBook(kind, kind == "unknown" ? string.Empty : TicketFor(userId, itemId, path), files, kind == "comic" && IsManga(path));
     }
 
     /// <summary>Liefert das Buch, wenn der Benutzer es sehen darf.</summary>
@@ -180,6 +180,31 @@ public sealed class BookFiles
         {
             onError?.Invoke(ex);
             return ("unknown", []);
+        }
+    }
+
+    /// <summary>Liest aus ComicInfo.xml, ob von rechts nach links gelesen wird. Nur bei CBZ, dort liegen Manga fast immer.</summary>
+    public static bool IsManga(string path)
+    {
+        try
+        {
+            if (IsRar(path))
+            {
+                return false;
+            }
+
+            using var zip = ZipFile.OpenRead(path);
+            if (zip.Entries.FirstOrDefault(e => e.Name.Equals("ComicInfo.xml", StringComparison.OrdinalIgnoreCase)) is not { Length: < 1_000_000 } entry)
+            {
+                return false;
+            }
+
+            using var reader = new StreamReader(entry.Open());
+            return System.Text.RegularExpressions.Regex.IsMatch(reader.ReadToEnd(), @"<Manga>\s*YesAndRightToLeft\s*</Manga>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            return false;
         }
     }
 

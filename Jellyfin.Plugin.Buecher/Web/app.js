@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.17.0';
+import { openReader } from './reader.js?v=1.18.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.17.0"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.18.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -72,15 +72,21 @@ async function start() {
             last = { Position: position, Percent: percent, Version: version };
             return api('Buecher/Lesestand/' + item.Id, { method: 'PUT', json: last, keepalive: !!final });
         };
-        // Kommentare aller Benutzer. Ohne Antwort sind sie abgeschaltet.
+        const on = list.Features;
         const notes = (path = '', options) => api('Buecher/Kommentare/' + item.Id + path, options).then(r => r.json());
-        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView, notes }, last, save, async finished => {
+        // Lesezeichen und Markierungen des eigenen Kontos.
+        const marks = (path = '', options) => api('Buecher/Lesezeichen/' + item.Id + path, options).then(r => r.json());
+        const keepComic = view => api('Buecher/Ansicht/Serie/' + item.Id, { method: 'PUT', json: view, keepalive: true }).catch(e => console.warn('Ansicht nicht gespeichert', e));
+        // Der nächste Teil wird erst am Ende gebraucht, darauf wartet das Öffnen nicht.
+        const next = on.NextPart ? api('Buecher/Nachbarn/' + item.Id).then(r => r.json()).then(n => n.Next).catch(() => null) : Promise.resolve(null);
+        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView, notes, on, next, marks, comic: list.Comic, keepComic }, last, save, async (finished, follow) => {
             if (finished) {
                 try {
-                    await api('Buecher/Lesestand/' + item.Id, { method: 'DELETE' });
+                    await api('Buecher/Lesestand/' + item.Id + '?gelesen=true', { method: 'DELETE' });
                     await api(`UserPlayedItems/${item.Id}?userId=${user.Id}`, { method: 'POST' });
                 } catch { /* bleibt ungelesen */ }
             }
+            if (follow) return window.parent.postMessage({ buecherregal: 'weiter', prozent: 100, id: follow }, location.origin);
             tell(finished ? 100 : last?.Percent || 0);
         });
     } catch (e) {

@@ -8,7 +8,7 @@ using MediaBrowser.Model.Entities;
 namespace Jellyfin.Plugin.Buecher.Series;
 
 /// <summary>Trägt nach allen anderen Quellen Reihe, Band und Sortiertitel ein.</summary>
-public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
+public class SeriesProvider : ICustomMetadataProvider<Book>, IHasItemChangeMonitor, IHasOrder
 {
     private readonly ILibraryManager _libraryManager;
 
@@ -21,20 +21,18 @@ public class SeriesProvider : ICustomMetadataProvider<Book>, IHasOrder
 
     public int Order => 100;
 
+    // Bücher aus der Zeit vor dem Plugin bekommen Serie und Nummer beim nächsten Scan. Vorhandene Nummern bleiben.
+    public bool HasChanged(BaseItem item, IDirectoryService directoryService)
+        => item is Book book && book.IndexNumber is null && !book.IsLocked && !string.IsNullOrEmpty(book.Path) && Plugin.Options.DetectSeries && Plugin.Options.MissingNumbers
+            && Root(book) is { } root && SeriesParser.Parse(Path.GetRelativePath(root, book.Path), HasOneBook(Path.GetDirectoryName(book.Path)!), []) is not null;
+
     public Task<ItemUpdateType> FetchAsync(Book item, MetadataRefreshOptions options, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(item.Path))
-        {
-            return Task.FromResult(ItemUpdateType.None);
-        }
+        => Task.FromResult(!string.IsNullOrEmpty(item.Path) && Apply(item, Root(item), Plugin.Options) ? ItemUpdateType.MetadataEdit : ItemUpdateType.None);
 
-        var root = _libraryManager.GetCollectionFolders(item)
-            .SelectMany(f => f.PhysicalLocations)
-            .Where(l => item.Path.StartsWith(l.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            .MaxBy(l => l.Length);
-
-        return Task.FromResult(Apply(item, root, Plugin.Options) ? ItemUpdateType.MetadataEdit : ItemUpdateType.None);
-    }
+    private string? Root(Book item) => _libraryManager.GetCollectionFolders(item)
+        .SelectMany(f => f.PhysicalLocations)
+        .Where(l => item.Path.StartsWith(l.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        .MaxBy(l => l.Length);
 
     /// <summary>Wendet die Erkennung auf ein Buch an. Liefert true, wenn sich etwas geändert hat.</summary>
     public static bool Apply(Book item, string? root, Configuration.PluginConfiguration options)
