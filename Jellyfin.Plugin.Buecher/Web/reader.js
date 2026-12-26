@@ -412,6 +412,19 @@ async function epub(info, c) {
             w.CSS.highlights.get(m.Color).add(range);
         }
     };
+    // Ein Dreifachklick wählt ganze Elemente aus. Merken lassen sich nur Anfang und Ende im Text.
+    const exact = range => {
+        const doc = range.startContainer.ownerDocument, all = range.commonAncestorContainer, texts = [];
+        if (all.nodeType === 3) return range.cloneRange();
+        const walker = doc.createTreeWalker(all, 4);
+        while (walker.nextNode()) if (range.intersectsNode(walker.currentNode) && walker.currentNode.data.trim()) texts.push(walker.currentNode);
+        const out = doc.createRange();
+        const from = texts.find(n => n !== range.startContainer || n.data.slice(range.startOffset).trim()), to = texts.findLast(n => n !== range.endContainer || n.data.slice(0, range.endOffset).trim());
+        if (!from || !to) return null;
+        out.setStart(from, from === range.startContainer ? range.startOffset : 0);
+        out.setEnd(to, to === range.endContainer ? range.endOffset : to.length);
+        return out.collapsed ? null : out;
+    };
     const attach = (doc, section) => {
         let timer;
         doc.addEventListener('selectionchange', () => {
@@ -420,7 +433,8 @@ async function epub(info, c) {
                 if (c.isClosed()) return;
                 const s = doc.getSelection();
                 if (!s?.rangeCount || s.isCollapsed) return c.selected(null);
-                const range = s.getRangeAt(0).cloneRange();
+                const range = exact(s.getRangeAt(0));
+                if (!range) return c.selected(null);
                 c.selected(range, section.cfiFromRange(range));
             }, 300);
         });

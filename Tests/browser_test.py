@@ -406,7 +406,7 @@ with sync_playwright() as p:
         mark = call(f"Buecher/Lesezeichen/{fic}", token=token)
         assert len(mark) == 1 and mark[0]["Note"] == "Merken!" and mark[0]["Color"] == "gelb" and mark[0]["Text"], mark
         assert call(f"Buecher/Lesezeichen/{fic}", token=admin) == []
-        assert len(inside.evaluate(colored, "gelb")) == 1
+        assert len(inside.evaluate(colored, "gelb")) == 1, (mark, inside.evaluate("() => [...document.querySelectorAll('.stage iframe')].map(f => [...f.contentWindow.CSS.highlights.keys()])"))
         reader.locator('[aria-label="Buch schließen"]').click()
         page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
         print("Suche und Markierung:", found, "Treffer, markiert:", mark[0]["Text"][:40])
