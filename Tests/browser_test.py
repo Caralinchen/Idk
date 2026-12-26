@@ -417,7 +417,7 @@ with sync_playwright() as p:
         print(page.locator(".buecherStatistik").inner_text())
         assert "4 Bücher beendet" in page.locator(".buecherStatistik").inner_text()
         # Textstelle für alle kommentieren, zweiter Benutzer antwortet
-        pick = """() => { const d = document.querySelector('.stage iframe').contentDocument, p = [...d.querySelectorAll('p,dd,h1')].find(p => p.textContent.trim().length > 14), r = d.createRange();
+        pick = """() => { const d = document.querySelector('.stage iframe').contentDocument, p = [...d.querySelectorAll('p,dd,h1')].find(p => p.textContent.trim().length > 14 && d.body.textContent.split(p.textContent.trim()).length === 2), r = d.createRange();
             r.selectNodeContents(p); d.getSelection().removeAllRanges(); d.getSelection().addRange(r); }"""
         _, reader = open_book("erste nacht")
         reader.frame_locator(".stage iframe").first.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
