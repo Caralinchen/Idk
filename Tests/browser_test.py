@@ -415,7 +415,7 @@ with sync_playwright() as p:
         page.locator(".buecherStatistik strong", has_text="Insgesamt").wait_for(timeout=10000)
         page.screenshot(path="dist/bilder/statistik.png")
         print(page.locator(".buecherStatistik").inner_text())
-        assert "1 Buch beendet" in page.locator(".buecherStatistik").inner_text()
+        assert "4 Bücher beendet" in page.locator(".buecherStatistik").inner_text()
         # Alle Schalter auf der Einstellungsseite aus: Danach ist davon nichts mehr zu sehen
         switches = ["Comments", "NextPart", "Bookmarks", "Highlights", "SearchInBook", "ReadAloud", "ComicView", "ReadingTime", "Statistics"]
         def switch(on):
