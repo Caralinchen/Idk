@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.18.0.0",
+        "changelog": "Alle neuen Funktionen haben einen eigenen Schalter in den Plugin-Einstellungen.\n- Nächster Teil: \"Teil 2 von 75\" mit Vor und Zurück auf der Buchseite, am Ende eines Buchs geht es direkt weiter\n- Lesezeichen und farbige Markierungen mit Notiz, nur für das eigene Konto sichtbar\n- Suche im Buch bei EPUB, HTML und PDF\n- Vorlesen mit den Stimmen des Geräts\n- Comics und Manga: Leserichtung, Doppelseite und Ränder abschneiden, je Serie gemerkt\n- Fanfiction: geschätzte Lesezeit und Tags nach Länge\n- Lesestatistik je Benutzer unter Einstellungen → Bücher lesen\n- Fehlende Heft- und Bandnummern nachtragen (ab Werk aus)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.18.0.0/buecherregal_1.18.0.0.zip",
+        "checksum": "6490459b1bef42e50b8a0b7cdda86331",
+        "timestamp": "2026-12-26T01:58:45Z"
+      },
+      {
         "version": "1.17.0.0",
         "changelog": "- Kommentare zu Büchern, sichtbar für alle Benutzer: auf der Buchseite und im Reader zu einer bestimmten Stelle\n- Kommentare zu Stellen, die man noch nicht gelesen hat, sind verdeckt",
         "targetAbi": "12.4.0.0",
