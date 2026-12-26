@@ -167,6 +167,9 @@ wait("Tags nach Länge entfernt", lambda: "Kurz (unter 30 min)" not in full(own[
 assert {"Deutsch", "Mein Tag"} <= set(full(own["Id"])["Tags"])
 call(config_path, "POST", {**call(config_path), "Bookmarks": True, "Highlights": True, "LengthTags": True})
 assert call(marks) == []
+made = call(marks, "POST", {"Position": "x", "Percent": 5, "Text": "Zitat", "Color": "blau"})[0]
+assert call(f"{marks}/{made['Id']}", "PUT", {"Note": "Hm"})[0]["Note"] == "Hm" and status(f"{marks}/{made['Id']}", "PUT", {"Note": "x" * 2001}) == 400
+assert call(f"{marks}/{made['Id']}", "DELETE") == []
 print("Schalter wirken")
 assert call("Buecher/Lesestand") == {}
 assert call(resume)["Items"] == []

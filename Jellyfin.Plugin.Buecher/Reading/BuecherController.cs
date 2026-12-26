@@ -15,7 +15,7 @@ public sealed record ReaderFeatures(bool Comments, bool NextPart, bool Bookmarks
 }
 
 /// <summary>Neue Notiz zu einer Markierung.</summary>
-public sealed record NoteInput([property: StringLength(2000)] string? Note);
+public sealed record NoteInput([StringLength(2000)] string? Note);
 
 /// <summary>Neuer Lesestand.</summary>
 public sealed class ProgressUpdate
