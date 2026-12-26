@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.19.0.0
+- Textstellen für alle kommentieren: Text im Reader auswählen, "Kommentieren" antippen. Die Stelle ist im Buch unterstrichen, ein Tippen darauf zeigt die Kommentare, und andere können antworten (abschaltbar)
+- Eigene Kommentare lassen sich auch im Reader bearbeiten
+
 ## 1.18.0.0
 Alle neuen Funktionen haben einen eigenen Schalter in den Plugin-Einstellungen.
 - Nächster Teil: "Teil 2 von 75" mit Vor und Zurück auf der Buchseite, am Ende eines Buchs geht es direkt weiter

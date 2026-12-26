@@ -1,12 +1,12 @@
-import { api, base, el } from './app.js?v=1.18.0';
+import { api, base, el } from './app.js?v=1.19.0';
 
 const root = document.getElementById('reader');
 const inks = { gelb: 'Gelb', gruen: 'Grün', blau: 'Blau', rosa: 'Rosa' };
-const inkRules = '::highlight(gelb){background-color:#ffd54a99}::highlight(gruen){background-color:#7bd38a99}::highlight(blau){background-color:#7ab8ff99}::highlight(rosa){background-color:#ff9ac199}::highlight(suche){background-color:#ff8c1a;color:#000}';
+const inkRules = '::highlight(gelb){background-color:#ffd54a99}::highlight(gruen){background-color:#7bd38a99}::highlight(blau){background-color:#7ab8ff99}::highlight(rosa){background-color:#ff9ac199}::highlight(kommentar){background-color:#c5871a33;text-decoration:underline 2px #c5871a}::highlight(suche){background-color:#ff8c1a;color:#000}';
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.18.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.19.0`, onload: ok, onerror: no })));
 }
 
 // Das Buch auf dem Server öffnen und die passende Bibliothek laden.
@@ -46,7 +46,7 @@ export async function openReader(book, saved, save, onClose) {
     const note = el('span', { role: 'status' });
     const button = (label, text, onclick) => el('button', { 'aria-label': label, title: label, onclick }, text);
     root.replaceChildren(
-        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', () => toc()), el('span', { className: 'title' }, book.title), on.Comments && button('Kommentare', '💬', talk), button('Darstellung', 'Aa', look)),
+        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', () => toc()), el('span', { className: 'title' }, book.title), on.Comments && button('Kommentare', '💬', () => talk()), button('Darstellung', 'Aa', look)),
         frame,
         el('div', { className: 'rbar foot' }, button('Zurückblättern', '‹', () => engine?.prev()), slider, output, note, button('Weiterblättern', '›', () => engine?.next())));
     root.className = settings.theme; root.hidden = false;
@@ -99,27 +99,64 @@ export async function openReader(book, saved, save, onClose) {
         frame.append(el('div', { className: 'sheet' }, el('button', { onclick: e => e.target.closest('.sheet').remove() }, '✕ Schließen'), ...content));
     }
     // Kommentare aller Benutzer. Was hinter der eigenen Stelle steht, bleibt verdeckt.
-    async function talk(event, list) {
-        try { list ??= await book.notes(); } catch { return sheet(el('h2', {}, 'Kommentare'), el('p', {}, 'Kommentare sind gerade nicht verfügbar.')); }
+    // Kommentare zu markierten Textstellen sind im Buch unterstrichen, bei allen Benutzern.
+    let talks = [];
+    const notes = async (path, options) => { talks = await book.notes(path, options); engine?.paint?.(); return talks; };
+    if (on.PassageComments) notes().catch(() => {});
+    const quote = c => c.Quote ? el('p', { className: 'zitat gelb' }, c.Quote) : null;
+    function commentRow(c, here, again, inThread) {
+        const status = el('small', { role: 'status' }), oops = () => { status.textContent = 'Das hat nicht geklappt.'; };
+        const body = el('div', {}, inThread ? null : quote(c), el('p', { className: 'text' }, c.Text));
+        const hidden = !c.Own && (c.Spoiler || (!inThread && (c.Percent ?? 0) > here + 0.5));
+        const cover = el('button', { className: 'spoiler', onclick: () => cover.replaceWith(body) }, c.Spoiler ? 'Spoiler anzeigen' : 'Liegt weiter hinten. Trotzdem anzeigen');
+        const rewrite = () => {
+            const field = el('textarea', { rows: 3, maxLength: 2000, 'aria-label': 'Kommentar bearbeiten' }, c.Text);
+            body.replaceChildren(field, el('button', { onclick: () => field.value.trim() && notes('/' + c.Id, { method: 'PUT', json: { Text: field.value, Spoiler: c.Spoiler } }).then(again).catch(oops) }, 'Speichern'));
+            field.focus();
+        };
+        return el('div', { className: 'kommentar' }, el('b', {}, c.User), el('small', {}, ' ' + new Date(c.Created).toLocaleDateString('de') + (c.Edited ? ', geändert' : '')), hidden ? cover : body,
+            c.Percent == null || inThread ? '' : el('button', { className: 'stelle', onclick: () => jumpTo(c) }, 'Zur Stelle bei ' + Math.round(c.Percent) + ' %'),
+            c.Own ? el('button', { className: 'stelle', onclick: rewrite }, 'Bearbeiten') : '',
+            c.CanDelete ? el('button', { className: 'stelle', onclick: e => { if (e.target.dataset.sicher) notes('/' + c.Id, { method: 'DELETE' }).then(again).catch(oops); else { e.target.dataset.sicher = 1; e.target.textContent = 'Wirklich löschen?'; } } }, 'Löschen') : '', status);
+    }
+    async function talk() {
+        let list;
+        try { list = await notes(); } catch { return sheet(el('h2', {}, 'Kommentare'), el('p', {}, 'Kommentare sind gerade nicht verfügbar.')); }
         if (closed) return;
         const here = percent, where = position;
         const text = el('textarea', { rows: 3, maxLength: 2000, 'aria-label': 'Dein Kommentar', placeholder: 'Dein Kommentar für alle' });
         const whole = el('input', { type: 'checkbox' }), status = el('p', { role: 'status' });
         const send = async () => {
             if (!text.value.trim()) return text.focus();
-            try { talk(null, await book.notes('', { method: 'POST', json: { Text: text.value, Percent: whole.checked ? null : here, Position: whole.checked ? null : String(where ?? ''), Version: book.version } })); }
+            try { await notes('', { method: 'POST', json: { Text: text.value, Percent: whole.checked ? null : here, Position: whole.checked ? null : String(where ?? ''), Version: book.version } }); talk(); }
             catch { status.textContent = 'Das hat nicht geklappt. Dein Text steht noch da.'; }
         };
-        sheet(el('h2', {}, 'Kommentare'), text, el('label', { className: 'wahl' }, whole, ' Zum ganzen Buch statt zu dieser Stelle (' + Math.round(here) + ' %)'),
+        sheet(el('h2', {}, 'Kommentare'), on.PassageComments && engine?.paint ? el('p', { className: 'tipp' }, 'Tipp: Wähle im Buch Text aus, um genau diese Stelle zu kommentieren.') : null,
+            text, el('label', { className: 'wahl' }, whole, ' Zum ganzen Buch statt zu dieser Stelle (' + Math.round(here) + ' %)'),
             el('button', { className: 'senden', onclick: send }, 'Veröffentlichen'), status,
-            ...(list.length ? list.map(c => {
-                const hidden = c.Spoiler || (c.Percent ?? 0) > here + 0.5, body = el('p', { className: 'text' }, c.Text);
-                const cover = el('button', { className: 'spoiler', onclick: () => cover.replaceWith(body) }, c.Spoiler ? 'Spoiler anzeigen' : 'Liegt weiter hinten. Trotzdem anzeigen');
-                return el('div', { className: 'kommentar' }, el('b', {}, c.User), el('small', {}, ' ' + new Date(c.Created).toLocaleDateString('de') + (c.Edited ? ', geändert' : '')), hidden && !c.Own ? cover : body,
-                    c.Percent == null ? '' : el('button', { className: 'stelle', onclick: () => jumpTo(c) }, 'Zur Stelle bei ' + Math.round(c.Percent) + ' %'),
-                    c.CanDelete ? el('button', { className: 'stelle', onclick: async e => { if (e.target.dataset.sicher) talk(null, await book.notes('/' + c.Id, { method: 'DELETE' })); else { e.target.dataset.sicher = 1; e.target.textContent = 'Wirklich löschen?'; } } }, 'Löschen') : '');
-            }) : [el('p', {}, 'Noch keine Kommentare. Schreib den ersten.')]));
+            ...(list.length ? list.map(c => commentRow(c, here, talk)) : [el('p', {}, 'Noch keine Kommentare. Schreib den ersten.')]));
     }
+    // Das Gespräch zu einer Textstelle. Antworten hängen an derselben Stelle.
+    function passage(place, ids = [], own = null) {
+        const list = talks.filter(c => ids.includes(c.Id)), text = el('textarea', { rows: 3, maxLength: 2000, 'aria-label': 'Dein Kommentar zu dieser Stelle', placeholder: list.length ? 'Deine Antwort für alle' : 'Dein Kommentar zu dieser Stelle, für alle sichtbar' });
+        const spoiler = el('input', { type: 'checkbox' }), status = el('p', { role: 'status' });
+        const send = async () => {
+            if (!text.value.trim()) return text.focus();
+            const known = new Set(talks.map(c => c.Id));
+            try { await notes('', { method: 'POST', json: { Text: text.value, Percent: place.Percent, Position: place.Position, Version: place.Version || '', Quote: place.Quote, Spoiler: spoiler.checked } }); }
+            catch { status.textContent = 'Das hat nicht geklappt. Dein Text steht noch da.'; return; }
+            passage(place, [...ids, ...talks.filter(c => !known.has(c.Id) && c.Own).map(c => c.Id)], own);
+        };
+        const again = () => talks.some(c => ids.includes(c.Id)) ? passage(place, ids, own) : root.querySelector('.sheet')?.remove();
+        sheet(el('h2', {}, 'Kommentare zur Stelle'), quote(place), ...list.map(c => commentRow(c, 100, again, true)), text,
+            el('label', { className: 'wahl' }, spoiler, ' Enthält Spoiler'), el('button', { className: 'senden', onclick: send }, 'Veröffentlichen'), status,
+            own ? el('button', { onclick: () => edit(own) }, 'Meine private Notiz öffnen') : null);
+        if (!list.length) text.focus();
+    }
+    const tapped = hits => {
+        const said = hits.filter(m => m.Color === 'kommentar').map(m => m.comment), own = hits.find(m => m.Color !== 'kommentar');
+        if (said.length) passage(said[0], said.map(c => c.Id), own); else edit(own);
+    };
     // Eine gemerkte Stelle gilt nur in ihrer Fassung, in den anderen hilft der Anteil am Buch.
     function jumpTo(c) {
         root.querySelector('.sheet')?.remove();
@@ -189,7 +226,7 @@ export async function openReader(book, saved, save, onClose) {
     function selected(range, cfi) {
         root.querySelector('.auswahl')?.remove();
         const text = range?.toString().replace(/\s+/g, ' ').trim();
-        if (!text || !on.Highlights) return;
+        if (!text || !(on.Highlights || on.PassageComments)) return;
         const here = percent, status = el('small', { role: 'status' });
         const add = async color => {
             const known = new Set(marks.map(m => m.Id));
@@ -198,8 +235,14 @@ export async function openReader(book, saved, save, onClose) {
             root.querySelector('.auswahl')?.remove();
             return marks.find(m => !known.has(m.Id));
         };
-        const bar = el('div', { className: 'auswahl' }, Object.entries(inks).map(([c, name]) => el('button', { className: c, 'aria-label': name + ' markieren', title: name, onclick: () => add(c).catch(failed(status)) })),
-            el('button', { className: 'text', onclick: () => add('gelb').then(edit).catch(failed(status)) }, 'Notiz'), status);
+        const comment = () => {
+            root.querySelector('.auswahl')?.remove();
+            range.startContainer.ownerDocument.getSelection()?.removeAllRanges();
+            passage({ Position: cfi, Percent: here, Version: book.version, Quote: text.slice(0, 2000) });
+        };
+        const bar = el('div', { className: 'auswahl' }, on.Highlights && Object.entries(inks).map(([c, name]) => el('button', { className: c, 'aria-label': name + ' markieren', title: name, onclick: () => add(c).catch(failed(status)) })),
+            on.Highlights && el('button', { className: 'text', title: 'Nur für dich', onclick: () => add('gelb').then(edit).catch(failed(status)) }, 'Notiz'),
+            on.PassageComments && el('button', { className: 'text alle', title: 'Für alle sichtbar', onclick: comment }, '💬 Kommentieren'), status);
         // Die Auswahl im Text soll beim Tippen auf die Leiste stehen bleiben.
         bar.addEventListener('pointerdown', e => e.preventDefault());
         frame.append(bar);
@@ -288,7 +331,7 @@ export async function openReader(book, saved, save, onClose) {
             if (stale()) return;
             if (info.Kind === 'unknown') throw new Error('format');
             if (on.ComicView && !comicView && info.RightToLeft) settings.rtl = true;
-            const context = { marks: () => on.Highlights ? marks.filter(m => m.Text && (m.Version || '') === (book.version || '')) : [], hit: () => hit, selected, edit, stage, settings, saved: position, moved: (w, v) => { if (!stale()) moved(w, v); }, keys, slider, isClosed: stale };
+            const context = { marks: () => on.Highlights ? marks.filter(m => m.Text && (m.Version || '') === (book.version || '')) : [], comments: () => on.PassageComments ? talks.filter(c => c.Quote && c.Position) : [], version: book.version || '', tapped, hit: () => hit, selected, stage, settings, saved: position, moved: (w, v) => { if (!stale()) moved(w, v); }, keys, slider, isClosed: stale };
             root.querySelector('.auswahl')?.remove();
             let made;
             if (info.Kind === 'epub' || info.Kind === 'html') made = await epub(info, context);
@@ -369,22 +412,38 @@ async function epub(info, c) {
         }
         return out;
     };
+    // Der Text eines Kapitels am Stück, dazu der Weg zurück von einem Fund zur Stelle im Dokument.
+    const texts = new WeakMap();
+    const textOf = doc => {
+        if (texts.has(doc)) return texts.get(doc);
+        const nodes = [], walker = doc.createTreeWalker(doc.body || doc.documentElement, 4);
+        let text = '', block = null;
+        while (walker.nextNode()) {
+            const n = walker.currentNode, own = n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,dt,dd,div,body');
+            if (n.parentElement.closest('script,style,title')) continue;
+            if (own !== block) { text += '\u0000'; block = own; }
+            nodes.push([n, text.length]); text += n.data;
+        }
+        const place = at => { const [n, from] = nodes.findLast(x => x[1] <= at); return [n, Math.min(n.length, at - from)]; };
+        const range = m => { const r = doc.createRange(), last = place(m.index + m[0].length - 1); r.setStart(...place(m.index)); r.setEnd(last[0], last[1] + 1); return r; };
+        const result = { text, range };
+        texts.set(doc, result);
+        return result;
+    };
+    // Dieselbe Textstelle in einer anderen Fassung am Wortlaut erkennen, aber nur, wenn sie eindeutig ist.
+    const same = (doc, words) => {
+        if (words.length < 12) return null;
+        const { text, range } = textOf(doc);
+        const found = [...text.matchAll(new RegExp(words.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\u0000]*'), 'g'))];
+        return found.length === 1 ? range(found[0]) : null;
+    };
+
     // Kapitel nacheinander durchsuchen. Über Absatzgrenzen hinweg gibt es keine Treffer.
     const search = async (words, onHit) => {
         for (const [i, s] of sections.entries()) {
-            const doc = await loadSection(s), nodes = [];
-            const walker = doc.createTreeWalker(doc.body || doc.documentElement, 4);
-            let text = '', block = null;
-            while (walker.nextNode()) {
-                const n = walker.currentNode, own = n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,dt,dd,div,body');
-                if (n.parentElement.closest('script,style,title')) continue;
-                if (own !== block) { text += '\u0000'; block = own; }
-                nodes.push([n, text.length]); text += n.data;
-            }
-            const place = at => { const [n, from] = nodes.findLast(x => x[1] <= at); return [n, Math.min(n.length, at - from)]; };
+            const { text, range: rangeOf } = textOf(await loadSection(s)), clean = t => t.replace(/[\u0000\s]+/g, ' ');
             for (const m of text.matchAll(words)) {
-                const range = doc.createRange(), last = place(m.index + m[0].length - 1), clean = t => t.replace(/[\u0000\s]+/g, ' ');
-                range.setStart(...place(m.index)); range.setEnd(last[0], last[1] + 1);
+                const range = rangeOf(m);
                 const go = onHit({ Position: s.cfiFromRange(range), Percent: Math.min(98.9, (before[i] + weights[i] * m.index / text.length) / total * 100),
                     before: (m.index > 40 ? '…' : '') + clean(text.slice(Math.max(0, m.index - 40), m.index)), match: clean(m[0]), after: clean(text.slice(m.index + m[0].length, m.index + m[0].length + 50)) + '…' });
                 if (!go) return;
@@ -399,6 +458,14 @@ async function epub(info, c) {
         const out = [];
         for (const m of [...c.marks(), ...(c.hit() ? [{ Position: c.hit(), Color: 'suche' }] : [])]) {
             try { const cfi = new window.ePub.CFI(m.Position); if (cfi.spinePos === index) out.push([m, cfi.toRange(doc)]); } catch { /* Stelle gibt es nicht mehr */ }
+        }
+        for (const x of c.comments()) {
+            const mark = { Id: x.Id, Color: 'kommentar', comment: x };
+            try {
+                if ((x.Version || '') !== c.version) { out.push([mark, same(doc, x.Quote)]); continue; }
+                const cfi = new window.ePub.CFI(x.Position);
+                if (cfi.spinePos === index) out.push([mark, cfi.toRange(doc)]);
+            } catch { /* Stelle gibt es nicht mehr */ }
         }
         return out.filter(x => x[1]);
     };
@@ -438,11 +505,11 @@ async function epub(info, c) {
                 c.selected(range, section.cfiFromRange(range));
             }, 300);
         });
-        // Ein Tippen auf eine Markierung öffnet die Notiz, statt zu blättern.
+        // Ein Tippen auf eine Markierung öffnet Notiz oder Kommentare, statt zu blättern.
         doc.addEventListener('click', e => {
             if (e.target.closest?.('a[href]') || String(doc.getSelection() ?? '')) return;
-            const on = places(doc, section.index).find(([m, range]) => m.Id && [...range.getClientRects()].some(q => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom));
-            if (on) { e.stopImmediatePropagation(); c.edit(on[0]); }
+            const on = places(doc, section.index).filter(([m, range]) => m.Id && [...range.getClientRects()].some(q => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom));
+            if (on.length) { e.stopImmediatePropagation(); c.tapped(on.map(x => x[0])); }
         });
         paint(doc, section.index);
     };

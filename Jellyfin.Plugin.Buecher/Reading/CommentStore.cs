@@ -24,13 +24,17 @@ public sealed class CommentInput
     public string? Version { get; set; }
 
     public bool Spoiler { get; set; }
+
+    /// <summary>Gets or sets den markierten Text, zu dem der Kommentar gehört.</summary>
+    [StringLength(2000)]
+    public string? Quote { get; set; }
 }
 
 /// <summary>Ein Kommentar, wie er gespeichert wird.</summary>
-public sealed record StoredComment(Guid Id, Guid UserId, string Text, double? Percent, string? Position, string? Version, bool Spoiler, DateTime Created, DateTime? Edited);
+public sealed record StoredComment(Guid Id, Guid UserId, string Text, double? Percent, string? Position, string? Version, bool Spoiler, DateTime Created, DateTime? Edited, string? Quote = null);
 
 /// <summary>Ein Kommentar, wie ihn ein Benutzer sieht.</summary>
-public sealed record BookComment(Guid Id, string User, bool Own, bool CanDelete, string Text, double? Percent, string? Position, string? Version, bool Spoiler, DateTime Created, DateTime? Edited);
+public sealed record BookComment(Guid Id, string User, bool Own, bool CanDelete, string Text, double? Percent, string? Position, string? Version, bool Spoiler, DateTime Created, DateTime? Edited, string? Quote);
 
 /// <summary>Speichert Kommentare zu Büchern. Alle, die das Buch sehen dürfen, sehen auch die Kommentare.</summary>
 public sealed class CommentStore
@@ -54,7 +58,7 @@ public sealed class CommentStore
         lock (_lock)
         {
             return Load(book).Comments.OrderBy(c => c.Percent ?? -1).ThenBy(c => c.Created)
-                .Select(c => new BookComment(c.Id, _userManager.GetUserById(c.UserId)?.Username ?? "Gelöschter Benutzer", c.UserId == userId, c.UserId == userId || admin, c.Text, c.Percent, c.Position, c.Version, c.Spoiler, c.Created, c.Edited)).ToList();
+                .Select(c => new BookComment(c.Id, _userManager.GetUserById(c.UserId)?.Username ?? "Gelöschter Benutzer", c.UserId == userId, c.UserId == userId || admin, c.Text, c.Percent, c.Position, c.Version, c.Spoiler, c.Created, c.Edited, c.Quote)).ToList();
         }
     }
 
@@ -69,7 +73,7 @@ public sealed class CommentStore
                 return false;
             }
 
-            file.Comments.Add(new StoredComment(Guid.NewGuid(), userId, input.Text.Trim(), input.Percent, input.Percent is null ? null : input.Position, input.Version, input.Spoiler, DateTime.UtcNow, null));
+            file.Comments.Add(new StoredComment(Guid.NewGuid(), userId, input.Text.Trim(), input.Percent, input.Percent is null ? null : input.Position, input.Version, input.Spoiler, DateTime.UtcNow, null, input.Percent is null || string.IsNullOrWhiteSpace(input.Quote) ? null : input.Quote.Trim()));
             Save(book.Id, file);
             return true;
         }

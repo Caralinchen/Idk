@@ -76,6 +76,7 @@ Jede hat einen eigenen Schalter unter Dashboard → Plugins → Bücherregal. Au
 Alle Benutzer können Bücher kommentieren und die Kommentare der anderen lesen.
 
 - Auf der Buchseite zum ganzen Buch, im Reader mit 💬 auch zu einer bestimmten Stelle.
+- Eine Textstelle auswählen und "Kommentieren" antippen: Der Kommentar gehört dann genau zu diesem Text. Alle sehen die Stelle unterstrichen und können darauf antworten. Das geht bei EPUB und HTML, auch wenn die anderen eine andere Fassung lesen, solange der Wortlaut gleich und eindeutig ist.
 - Was weiter hinten im Buch steht als der eigene Lesestand, ist verdeckt, ebenso als Spoiler markierte Kommentare.
 - Ändern kann man nur eigene Kommentare, löschen auch der Admin. Wer ein Buch nicht sehen darf, sieht auch dessen Kommentare nicht.
 - Alles liegt nur auf dem eigenen Server. In den Plugin-Einstellungen lassen sich Kommentare abschalten.

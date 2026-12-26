@@ -78,7 +78,10 @@ async function comments(page, api, item, current) {
     function draw() {
         box.querySelector('h2').textContent = t.title + (list.length ? ` (${list.length})` : '');
         all.replaceChildren(...(list.length ? list.map(c => {
-            const row = el('div', '', 'padding:.8em 0;border-top:1px solid rgba(128,128,128,.35)'), body = el('div', c.Text, 'white-space:pre-wrap;overflow-wrap:anywhere;margin:.3em 0');
+            const row = el('div', '', 'padding:.8em 0;border-top:1px solid rgba(128,128,128,.35)'), body = el('div'), said = el('div', c.Text, 'white-space:pre-wrap;overflow-wrap:anywhere;margin:.3em 0');
+            // Zitat der Textstelle, zu der der Kommentar gehört.
+            if (c.Quote) body.append(el('blockquote', c.Quote, 'margin:.4em 0;padding-left:.7em;border-left:3px solid #c5871a;opacity:.85;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden'));
+            body.append(said);
             const place = c.Percent == null ? '' : `, ${t.at} ${Math.round(c.Percent)} %`;
             row.className = 'buecherKommentar';
             row.append(el('strong', c.User), el('span', ` · ${new Date(c.Created).toLocaleDateString(de ? 'de' : undefined)}${place}${c.Edited ? ', ' + t.edited : ''}`, 'opacity:.75;font-size:.9em'));

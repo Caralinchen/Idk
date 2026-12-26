@@ -8,10 +8,10 @@ namespace Jellyfin.Plugin.Buecher.Reading;
 public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected, IReadOnlyList<Fanfiction.FanfictionDetail> Details, ReaderView View, ReaderFeatures Features, SeriesView? Comic);
 
 /// <summary>Was in den Plugin-Einstellungen eingeschaltet ist.</summary>
-public sealed record ReaderFeatures(bool Comments, bool NextPart, bool Bookmarks, bool Highlights, bool SearchInBook, bool ReadAloud, bool ComicView, bool ReadingTime, bool Statistics)
+public sealed record ReaderFeatures(bool Comments, bool PassageComments, bool NextPart, bool Bookmarks, bool Highlights, bool SearchInBook, bool ReadAloud, bool ComicView, bool ReadingTime, bool Statistics)
 {
     public static ReaderFeatures Of(Configuration.PluginConfiguration o)
-        => new(o.Comments, o.NextPart, o.Bookmarks, o.Highlights, o.SearchInBook, o.ReadAloud, o.ComicView, o.ReadingTime, o.Statistics);
+        => new(o.Comments, o.Comments && o.PassageComments, o.NextPart, o.Bookmarks, o.Highlights, o.SearchInBook, o.ReadAloud, o.ComicView, o.ReadingTime, o.Statistics);
 }
 
 /// <summary>Neue Notiz zu einer Markierung.</summary>
@@ -168,7 +168,7 @@ public class BuecherController : ControllerBase
     [HttpPost("Kommentare/{itemId}")]
     [Authorize]
     public ActionResult<IReadOnlyList<BookComment>> AddComment([FromRoute, Required] Guid itemId, [FromBody, Required] CommentInput input, [FromServices] CommentStore comments)
-        => string.IsNullOrWhiteSpace(input.Text) ? BadRequest() : Commented(itemId, comments, (book, user) => comments.Add(book, user, input));
+        => string.IsNullOrWhiteSpace(input.Text) ? BadRequest() : input.Quote is not null && !Plugin.Options.PassageComments ? NotFound() : Commented(itemId, comments, (book, user) => comments.Add(book, user, input));
 
     [HttpPut("Kommentare/{itemId}/{commentId}")]
     [Authorize]

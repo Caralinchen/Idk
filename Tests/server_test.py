@@ -155,6 +155,13 @@ for name, request in switches.items():
         assert call(f"Buecher/Versionen/{book}")["Features"][name] is False, name
     call(config_path, "POST", {**call(config_path), name: True})
 marks = f"Buecher/Lesezeichen/{book}"
+passage = {"Text": "Hier", "Percent": 5, "Position": "x", "Quote": "Ein Zitat"}
+call(config_path, "POST", {**call(config_path), "PassageComments": False})
+assert status(f"Buecher/Kommentare/{book}", "POST", passage) == 404
+call(config_path, "POST", {**call(config_path), "PassageComments": True})
+made = call(f"Buecher/Kommentare/{book}", "POST", passage)
+assert made[0]["Quote"] == "Ein Zitat" and call(f"Buecher/Kommentare/{book}/{made[0]['Id']}", "PUT", {"Text": "Anders"})[0]["Quote"] == "Ein Zitat"
+assert call(f"Buecher/Kommentare/{book}/{made[0]['Id']}", "DELETE") == []
 assert status(marks, "POST", {"Percent": 5, "Color": "lila"}) == 400 and status(marks, "POST", {"Percent": 500}) == 400
 item = full(own["Id"])
 item["Tags"] += ["Mein Tag"]

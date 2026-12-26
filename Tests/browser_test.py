@@ -416,8 +416,42 @@ with sync_playwright() as p:
         page.screenshot(path="dist/bilder/statistik.png")
         print(page.locator(".buecherStatistik").inner_text())
         assert "4 Bücher beendet" in page.locator(".buecherStatistik").inner_text()
+        # Textstelle für alle kommentieren, zweiter Benutzer antwortet
+        pick = """() => { const d = document.querySelector('.stage iframe').contentDocument, p = [...d.querySelectorAll('p,dd,h1')].find(p => p.textContent.trim().length > 14), r = d.createRange();
+            r.selectNodeContents(p); d.getSelection().removeAllRanges(); d.getSelection().addRange(r); }"""
+        _, reader = open_book("erste nacht")
+        reader.frame_locator(".stage iframe").first.locator("text=Archive of Our Own").first.wait_for(timeout=20000)
+        page.wait_for_timeout(1000)
+        inside = page.locator("#buecherregalReader").element_handle().content_frame()
+        inside.evaluate(pick)
+        reader.locator(".auswahl .alle").click(timeout=5000)
+        reader.locator(".sheet textarea").fill("Genau hier!")
+        reader.locator(".sheet .senden").click()
+        reader.locator(".sheet .kommentar", has_text="Genau hier!").wait_for(timeout=10000)
+        page.screenshot(path="dist/bilder/textstelle.png")
+        said = call(f"Buecher/Kommentare/{fic}", token=admin)
+        assert len(said) == 1 and len(said[0]["Quote"]) > 14 and said[0]["User"] == "leser" and not said[0]["Own"], said
+        assert len(inside.evaluate(colored, "kommentar")) == 1
+        call(f"Buecher/Kommentare/{fic}", {"Text": "Sehe ich auch so", **{k: said[0][k] for k in ("Percent", "Position", "Quote")}, "Version": "andere"}, admin)
+        reader.locator('[aria-label="Buch schließen"]').click(force=True)
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        page.evaluate("h => { location.hash = h; }", "#/home")
+        page.wait_for_timeout(1500)
+        _, reader = open_book("erste nacht")
+        page.wait_for_timeout(2000)
+        inside = page.locator("#buecherregalReader").element_handle().content_frame()
+        # Der zweite Kommentar stammt aus einer anderen Fassung und wird am Wortlaut erkannt.
+        assert len(inside.evaluate(colored, "kommentar")) == 2, inside.evaluate(colored, "kommentar")
+        spot = inside.evaluate("""() => { for (const f of document.querySelectorAll('.stage iframe')) for (const r of f.contentWindow.CSS.highlights.get('kommentar') || []) { const q = r.getClientRects()[0], a = f.getBoundingClientRect(); return [q.left + a.left + 8, q.top + a.top + 5]; } }""")
+        page.mouse.click(*spot)
+        reader.locator(".sheet .kommentar", has_text="Sehe ich auch so").wait_for(timeout=5000)
+        assert reader.locator(".sheet .kommentar").count() == 2
+        reader.locator('[aria-label="Buch schließen"]').click(force=True)
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        assert page.locator("#itemDetailPage:not(.hide) .buecherKommentare blockquote").count() >= 1
+        print("Textstelle kommentiert:", said[0]["Quote"][:40])
         # Alle Schalter auf der Einstellungsseite aus: Danach ist davon nichts mehr zu sehen
-        switches = ["Comments", "NextPart", "Bookmarks", "Highlights", "SearchInBook", "ReadAloud", "ComicView", "ReadingTime", "Statistics"]
+        switches = ["Comments", "PassageComments", "NextPart", "Bookmarks", "Highlights", "SearchInBook", "ReadAloud", "ComicView", "ReadingTime", "Statistics"]
         def switch(on):
             boss.evaluate("h => { location.hash = h; }", "#/home")
             boss.wait_for_timeout(1500)
