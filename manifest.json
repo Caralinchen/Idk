@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.19.0.0",
+        "changelog": "- Textstellen für alle kommentieren: Text im Reader auswählen, \"Kommentieren\" antippen. Die Stelle ist im Buch unterstrichen, ein Tippen darauf zeigt die Kommentare, und andere können antworten (abschaltbar)\n- Eigene Kommentare lassen sich auch im Reader bearbeiten",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.19.0.0/buecherregal_1.19.0.0.zip",
+        "checksum": "620ea67bbb8b630bdd78d13c08506a07",
+        "timestamp": "2026-12-26T17:26:02Z"
+      },
+      {
         "version": "1.18.0.0",
         "changelog": "Alle neuen Funktionen haben einen eigenen Schalter in den Plugin-Einstellungen.\n- Nächster Teil: \"Teil 2 von 75\" mit Vor und Zurück auf der Buchseite, am Ende eines Buchs geht es direkt weiter\n- Lesezeichen und farbige Markierungen mit Notiz, nur für das eigene Konto sichtbar\n- Suche im Buch bei EPUB, HTML und PDF\n- Vorlesen mit den Stimmen des Geräts\n- Comics und Manga: Leserichtung, Doppelseite und Ränder abschneiden, je Serie gemerkt\n- Fanfiction: geschätzte Lesezeit und Tags nach Länge\n- Lesestatistik je Benutzer unter Einstellungen → Bücher lesen\n- Fehlende Heft- und Bandnummern nachtragen (ab Werk aus)",
         "targetAbi": "12.4.0.0",
