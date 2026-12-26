@@ -156,6 +156,10 @@ for name, request in switches.items():
     call(config_path, "POST", {**call(config_path), name: True})
 marks = f"Buecher/Lesezeichen/{book}"
 assert status(marks, "POST", {"Percent": 5, "Color": "lila"}) == 400 and status(marks, "POST", {"Percent": 500}) == 400
+item = full(own["Id"])
+item["Tags"] += ["Mein Tag"]
+call(f"Items/{item['Id']}", "POST", item)
+assert {"Kurz (unter 30 min)", "Mein Tag"} <= set(full(own["Id"])["Tags"])
 call(config_path, "POST", {**call(config_path), "Bookmarks": False, "Highlights": False, "LengthTags": False})
 assert status(marks) == 404
 call("Library/Refresh", "POST")
