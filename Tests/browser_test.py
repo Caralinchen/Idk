@@ -5,10 +5,11 @@ from playwright.sync_api import sync_playwright
 URL = "http://localhost:8096"
 os.makedirs("dist/bilder", exist_ok=True)
 
-def call(path, body=None, token=None):
+def call(path, body=None, token=None, method=None):
     auth = 'MediaBrowser Client="Test", Device="CI", DeviceId="ci2", Version="1"' + (f', Token="{token}"' if token else "")
-    request = urllib.request.Request(f"{URL}/{path}", None if body is None else json.dumps(body).encode(), {"Authorization": auth, "Content-Type": "application/json"})
-    return json.loads(urllib.request.urlopen(request).read())
+    request = urllib.request.Request(f"{URL}/{path}", None if body is None else json.dumps(body).encode(), {"Authorization": auth, "Content-Type": "application/json"}, method=method)
+    raw = urllib.request.urlopen(request).read()
+    return json.loads(raw) if raw else None
 
 # Gelesen wird mit einem Konto, das nicht herunterladen darf.
 admin = call("Users/AuthenticateByName", {"Username": "test", "Pw": "test-nur-ci"})["AccessToken"]
@@ -222,6 +223,67 @@ with sync_playwright() as p:
         assert call("Buecher/Ansicht", token=token) == {"Mode": "scrollen", "Theme": "dunkel", "Size": 160, "Own": True}
         assert call("Buecher/Ansicht", token=admin)["Own"] is False
         print("Bevorzugte Ansicht übernommen")
+        # Kommentare: Admin schreibt, Leser sieht sie, antwortet und darf Fremdes nicht ändern
+        def fails(*args, **kw):
+            try:
+                call(*args, **kw)
+            except urllib.error.HTTPError as e:
+                return e.code
+        path = f"Buecher/Kommentare/{item}"
+        call(path, {"Text": "Tolles Buch <b>fett</b>"}, admin)
+        call(path, {"Text": "Am Ende stirbt niemand", "Percent": 99, "Position": "x"}, admin)
+        assert fails(path, {"Text": "   "}, admin) == 400 and fails(path, {"Text": "x" * 2001}, admin) == 400
+        call(f"Buecher/Lesestand/{item}", {"Position": "0", "Percent": 1}, token, "PUT")
+        page.evaluate("h => { location.hash = h; }", "#/home")
+        page.wait_for_timeout(1500)
+        page.evaluate("h => { location.hash = h; }", f"#/details?id={item}&serverId={server}")
+        area = page.locator("#itemDetailPage:not(.hide) .buecherKommentare")
+        area.locator(".buecherKommentar").first.wait_for(timeout=20000)
+        assert "Tolles Buch <b>fett</b>" in area.inner_text() and "stirbt" not in area.inner_text(), area.inner_text()
+        assert area.locator("button", has_text="Delete").count() == 0
+        area.locator("button", has_text="From later").click()
+        assert "Am Ende stirbt niemand" in area.inner_text()
+        area.locator("textarea").first.fill("Finde ich auch")
+        area.locator("button[type=submit]").click()
+        area.locator(".buecherKommentar", has_text="Finde ich auch").wait_for(timeout=10000)
+        mine = next(c for c in call(path, token=token) if c["Own"])
+        other = next(c for c in call(path, token=token) if not c["Own"])
+        assert fails(f"{path}/{other['Id']}", {"Text": "gefälscht"}, token, "PUT") == 403 and fails(f"{path}/{other['Id']}", None, token, "DELETE") == 403
+        assert fails(f"{path}/{mine['Id']}", {"Text": "gefälscht"}, admin, "PUT") == 403
+        area.locator("button", has_text="Edit").click()
+        area.locator(".buecherKommentar textarea").fill("Finde ich auch, sehr sogar")
+        area.locator("button", has_text="Save").click()
+        area.locator(".buecherKommentar", has_text="sehr sogar").wait_for(timeout=10000)
+        page.screenshot(path="dist/bilder/kommentare.png", full_page=True)
+        page.locator("#itemDetailPage:not(.hide) .mainDetailButtons .btnPlay:visible").first.click(timeout=10000)
+        reader = page.frame_locator("#buecherregalReader")
+        reader.locator(".stage iframe").first.wait_for(state="attached", timeout=20000)
+        page.wait_for_timeout(1500)
+        reader.locator('[aria-label="Kommentare"]').click()
+        assert reader.locator(".kommentar").count() == 3
+        reader.locator(".sheet textarea").fill("Schöne Stelle")
+        reader.locator(".sheet textarea").press("ArrowRight")
+        reader.locator("button", has_text="Veröffentlichen").click()
+        reader.locator(".kommentar", has_text="Schöne Stelle").wait_for(timeout=10000)
+        made = next(c for c in call(path, token=admin) if c["Text"] == "Schöne Stelle")
+        assert made["User"] == "leser" and made["Percent"] is not None and made["CanDelete"] and not made["Own"], made
+        reader.locator(".kommentar", has_text="Schöne Stelle").locator("button", has_text="Zur Stelle").click()
+        page.wait_for_timeout(1500)
+        reader.locator(".stage iframe").first.wait_for(state="attached", timeout=20000)
+        reader.locator('[aria-label="Kommentare"]').click()
+        gone = reader.locator(".kommentar", has_text="Schöne Stelle").locator("button", has_text="Löschen")
+        gone.click()
+        reader.locator("button", has_text="Wirklich löschen?").click()
+        page.wait_for_timeout(1500)
+        assert len(call(path, token=admin)) == 3
+        reader.locator('[aria-label="Buch schließen"]').click()
+        page.wait_for_selector("#buecherregalReader", state="detached", timeout=10000)
+        # Abschalten blendet nur aus
+        plugin = next(x["Id"] for x in call("Plugins", token=admin) if x["Name"] == "Bücherregal")
+        for on in (False, True):
+            call(f"Plugins/{plugin}/Configuration", {**call(f"Plugins/{plugin}/Configuration", token=admin), "Comments": on}, admin)
+            assert (len(call(path, token=token)) == 3) if on else fails(path, token=token) == 404
+        print("Kommentare: geschrieben, verdeckt, geändert, gelöscht")
         # Übersicht: Titel oben, Serie darunter, am PC und am Handy
         fan = next(f["Id"] for f in call(f"Items?userId={login['User']['Id']}&recursive=true&includeItemTypes=Folder", token=token)["Items"] if f["Name"] == "Fanfiction")
         phone = p.chromium.launch().new_context(**p.devices["Pixel 7"]).new_page()

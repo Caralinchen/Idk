@@ -149,6 +149,45 @@ public class BuecherController : ControllerBase
         return File(file.Data, file.Type);
     }
 
+    /// <summary>Liefert die Kommentare aller Benutzer zu einem Buch.</summary>
+    [HttpGet("Kommentare/{itemId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<BookComment>> GetComments([FromRoute, Required] Guid itemId, [FromServices] CommentStore comments)
+        => Commented(itemId, comments, (_, _) => true);
+
+    [HttpPost("Kommentare/{itemId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<BookComment>> AddComment([FromRoute, Required] Guid itemId, [FromBody, Required] CommentInput input, [FromServices] CommentStore comments)
+        => string.IsNullOrWhiteSpace(input.Text) ? BadRequest() : Commented(itemId, comments, (book, user) => comments.Add(book, user, input));
+
+    [HttpPut("Kommentare/{itemId}/{commentId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<BookComment>> ChangeComment([FromRoute, Required] Guid itemId, [FromRoute, Required] Guid commentId, [FromBody, Required] CommentInput input, [FromServices] CommentStore comments)
+        => string.IsNullOrWhiteSpace(input.Text) ? BadRequest() : Commented(itemId, comments, (book, user) => comments.Change(book, user, commentId, input));
+
+    [HttpDelete("Kommentare/{itemId}/{commentId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<BookComment>> DeleteComment([FromRoute, Required] Guid itemId, [FromRoute, Required] Guid commentId, [FromServices] CommentStore comments)
+        => Commented(itemId, comments, (book, user) => comments.Delete(book, user, IsAdmin, commentId));
+
+    private bool IsAdmin => User.IsInRole("Administrator");
+
+    // Prüft den Zugriff auf das Buch, führt die Änderung aus und liefert den neuen Stand.
+    private ActionResult<IReadOnlyList<BookComment>> Commented(Guid itemId, CommentStore comments, Func<MediaBrowser.Controller.Entities.Book, Guid, bool> action)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        if (!Plugin.Options.Comments || _books.Find(user, itemId) is not { } book)
+        {
+            return NotFound();
+        }
+
+        return action(book, user) ? Ok(comments.Get(book, user, IsAdmin)) : Forbid();
+    }
+
     /// <summary>Liefert die Ansicht des angemeldeten Benutzers.</summary>
     [HttpGet("Ansicht")]
     [Authorize]

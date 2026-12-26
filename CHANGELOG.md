@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.17.0.0
+- Kommentare zu Büchern, sichtbar für alle Benutzer: auf der Buchseite und im Reader zu einer bestimmten Stelle
+- Kommentare zu Stellen, die man noch nicht gelesen hat, sind verdeckt
+
 ## 1.16.1.0
 - Auch Fanfiction als EPUB oder PDF wird nicht mehr bei Buchkatalogen gesucht, bisher galt das nur für HTML
 - Reste wie `&lt;3` verschwinden aus den Genres

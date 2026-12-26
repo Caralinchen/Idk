@@ -19,7 +19,7 @@ const chosen = new Map();
 document.addEventListener('viewshow', async e => {
     const page = e.target;
     if (page?.id !== 'itemDetailPage') return;
-    page.querySelectorAll('.buecherVersionen, .buecherTags').forEach(x => x.remove());
+    page.querySelectorAll('.buecherVersionen, .buecherTags, .buecherKommentare').forEach(x => x.remove());
     page.classList.remove('buecherMitTags', 'buecherGenresDoppelt');
     page.buecherWaechter?.disconnect();
     const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
@@ -31,6 +31,7 @@ document.addEventListener('viewshow', async e => {
         const list = await api.getJSON(api.getUrl('Buecher/Versionen/' + id));
         if (!current()) return;
         if (list.Versions.length > 1) versionMenu(page, id, list);
+        comments(page, api, item, current);
         let details = list.Details;
         const pdf = list.Versions.find(v => v.Name.startsWith('PDF'));
         if (!details.length && pdf) details = await pdfDetails(api, id, pdf.Id);
@@ -39,6 +40,73 @@ document.addEventListener('viewshow', async e => {
         console.warn('Bücherregal: Angaben nicht geladen', error);
     }
 }, true);
+
+// Kommentare aller Benutzer auf der Buchseite.
+async function comments(page, api, item, current) {
+    const de = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('de');
+    const t = de ? { title: 'Kommentare', hint: 'Dein Kommentar für alle Benutzer', send: 'Veröffentlichen', spoiler: 'Enthält Spoiler', show: 'Spoiler anzeigen', later: 'Liegt weiter hinten im Buch. Trotzdem anzeigen', none: 'Noch keine Kommentare.', edit: 'Bearbeiten', save: 'Speichern', cancel: 'Abbrechen', del: 'Löschen', sure: 'Wirklich löschen?', edited: 'geändert', failed: 'Das hat nicht geklappt. Bitte noch einmal versuchen.', at: 'bei' }
+        : { title: 'Comments', hint: 'Your comment for all users', send: 'Post', spoiler: 'Contains spoilers', show: 'Show spoiler', later: 'From later in the book. Show anyway', none: 'No comments yet.', edit: 'Edit', save: 'Save', cancel: 'Cancel', del: 'Delete', sure: 'Really delete?', edited: 'edited', failed: 'That did not work. Please try again.', at: 'at' };
+    const url = path => api.getUrl('Buecher/Kommentare/' + item.Id + (path || ''));
+    const call = (type, path, body) => api.ajax({ type, url: url(path), dataType: 'json', ...(body ? { data: JSON.stringify(body), contentType: 'application/json' } : {}) });
+    let list;
+    // Abgeschaltet oder nicht erlaubt: dann erscheint hier nichts.
+    try { list = await call('GET'); } catch { return; }
+    if (!current()) return;
+    const box = document.createElement('div');
+    box.className = 'verticalSection buecherKommentare';
+    box.style.cssText = 'max-width:60em;margin:1.5em 0';
+    box.innerHTML = '<h2 class="sectionTitle"></h2><form><div class="inputContainer"><textarea is="emby-textarea" class="emby-textarea" rows="2" maxlength="2000"></textarea></div>'
+        + '<div style="display:flex;gap:1em;align-items:center;flex-wrap:wrap"><button is="emby-button" type="submit" class="raised button-submit emby-button"><span></span></button>'
+        + '<label style="display:flex;gap:.5em;align-items:center"><input type="checkbox" style="width:1.2em;height:1.2em"><span></span></label></div><p role="status"></p></form><div class="liste"></div>';
+    const form = box.querySelector('form'), text = box.querySelector('textarea'), spoiler = box.querySelector('input'), status = box.querySelector('[role=status]'), all = box.querySelector('.liste');
+    text.placeholder = t.hint;
+    text.setAttribute('aria-label', t.hint);
+    form.querySelector('button span').textContent = t.send;
+    form.querySelector('label span').textContent = t.spoiler;
+    const el = (tag, content, style) => { const n = document.createElement(tag); if (content) n.textContent = content; if (style) n.style.cssText = style; return n; };
+    const link = (label, action) => {
+        const b = el('button', label, 'background:none;border:0;padding:.5em .8em .5em 0;color:inherit;font:inherit;font-size:.9em;text-decoration:underline;cursor:pointer');
+        b.type = 'button';
+        b.addEventListener('click', () => action(b));
+        return b;
+    };
+    const run = async (...what) => {
+        try { list = await call(...what); status.textContent = ''; draw(); return true; } catch { status.textContent = t.failed; return false; }
+    };
+    const read = item.UserData?.Played ? 100 : (item.UserData?.PlaybackPositionTicks || 0) / 1e5;
+    function draw() {
+        box.querySelector('h2').textContent = t.title + (list.length ? ` (${list.length})` : '');
+        all.replaceChildren(...(list.length ? list.map(c => {
+            const row = el('div', '', 'padding:.8em 0;border-top:1px solid rgba(128,128,128,.35)'), body = el('div', c.Text, 'white-space:pre-wrap;overflow-wrap:anywhere;margin:.3em 0');
+            const place = c.Percent == null ? '' : `, ${t.at} ${Math.round(c.Percent)} %`;
+            row.className = 'buecherKommentar';
+            row.append(el('strong', c.User), el('span', ` · ${new Date(c.Created).toLocaleDateString(de ? 'de' : undefined)}${place}${c.Edited ? ', ' + t.edited : ''}`, 'opacity:.75;font-size:.9em'));
+            const covered = !c.Own && (c.Spoiler || (c.Percent ?? 0) > read + 0.5);
+            const wrap = el('div');
+            wrap.append(covered ? link(c.Spoiler ? t.show : t.later, () => wrap.replaceChildren(body)) : body);
+            row.append(wrap);
+            if (c.Own) row.append(link(t.edit, () => {
+                const field = el('textarea', '', 'width:100%;box-sizing:border-box'), save = link(t.save, () => field.value.trim() && run('PUT', '/' + c.Id, { Text: field.value, Spoiler: c.Spoiler }));
+                field.className = 'emby-textarea';
+                field.rows = 3;
+                field.maxLength = 2000;
+                field.value = c.Text;
+                field.setAttribute('aria-label', t.edit);
+                wrap.replaceChildren(field, save, link(t.cancel, draw));
+                field.focus();
+            }));
+            if (c.CanDelete) row.append(link(t.del, b => { if (b.dataset.sicher) return run('DELETE', '/' + c.Id); b.dataset.sicher = '1'; b.textContent = t.sure; }));
+            return row;
+        }) : [el('p', t.none, 'opacity:.75')]));
+    }
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!text.value.trim()) return text.focus();
+        if (await run('POST', '', { Text: text.value, Spoiler: spoiler.checked })) { text.value = ''; spoiler.checked = false; }
+    });
+    draw();
+    page.querySelector('.itemDetailsGroup').after(box);
+}
 
 // Versionsmenü an derselben Stelle und im selben Stil wie bei Filmen.
 function versionMenu(page, id, list) {

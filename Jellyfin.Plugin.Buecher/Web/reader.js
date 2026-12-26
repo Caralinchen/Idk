@@ -1,10 +1,10 @@
-import { api, base, el } from './app.js?v=1.16.1';
+import { api, base, el } from './app.js?v=1.17.0';
 
 const root = document.getElementById('reader');
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.16.1`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.17.0`, onload: ok, onerror: no })));
 }
 
 // Das Buch auf dem Server öffnen und die passende Bibliothek laden.
@@ -38,7 +38,7 @@ export async function openReader(book, saved, save, onClose) {
     const note = el('span', { role: 'status' });
     const button = (label, text, onclick) => el('button', { 'aria-label': label, title: label, onclick }, text);
     root.replaceChildren(
-        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', toc), el('span', { className: 'title' }, book.title), button('Darstellung', 'Aa', look)),
+        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', toc), el('span', { className: 'title' }, book.title), button('Kommentare', '💬', talk), button('Darstellung', 'Aa', look)),
         frame,
         el('div', { className: 'rbar foot' }, button('Zurückblättern', '‹', () => engine?.prev()), slider, output, note, button('Weiterblättern', '›', () => engine?.next())));
     root.className = settings.theme; root.hidden = false;
@@ -59,6 +59,8 @@ export async function openReader(book, saved, save, onClose) {
     };
     const hide = () => { if (document.visibilityState === 'hidden') flush(true); };
     const keys = e => {
+        // Beim Schreiben gehören die Pfeiltasten dem Textfeld.
+        if (e.target.closest?.('textarea,input,select') && e.key !== 'Escape') return;
         if (e.key === 'ArrowRight' || e.key === 'PageDown') engine?.next();
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp') engine?.prev();
         else if (e.key === 'Escape') { const s = root.querySelector('.sheet'); s ? s.remove() : history.back(); }
@@ -78,6 +80,29 @@ export async function openReader(book, saved, save, onClose) {
     function sheet(...content) {
         const open = root.querySelector('.sheet'); open?.remove();
         frame.append(el('div', { className: 'sheet' }, el('button', { onclick: e => e.target.closest('.sheet').remove() }, '✕ Schließen'), ...content));
+    }
+    // Kommentare aller Benutzer. Was hinter der eigenen Stelle steht, bleibt verdeckt.
+    async function talk(event, list) {
+        try { list ??= await book.notes(); } catch { return sheet(el('h2', {}, 'Kommentare'), el('p', {}, 'Kommentare sind gerade nicht verfügbar.')); }
+        if (closed) return;
+        const here = percent, where = position;
+        const text = el('textarea', { rows: 3, maxLength: 2000, 'aria-label': 'Dein Kommentar', placeholder: 'Dein Kommentar für alle' });
+        const whole = el('input', { type: 'checkbox' }), status = el('p', { role: 'status' });
+        const send = async () => {
+            if (!text.value.trim()) return text.focus();
+            try { talk(null, await book.notes('', { method: 'POST', json: { Text: text.value, Percent: whole.checked ? null : here, Position: whole.checked ? null : String(where ?? ''), Version: book.version } })); }
+            catch { status.textContent = 'Das hat nicht geklappt. Dein Text steht noch da.'; }
+        };
+        const jumpTo = c => { root.querySelector('.sheet')?.remove(); const same = (c.Version || '') === (book.version || '') && c.Position; position = same ? c.Position : null; jump = same ? 0 : c.Percent; percent = c.Percent; start(); };
+        sheet(el('h2', {}, 'Kommentare'), text, el('label', { className: 'wahl' }, whole, ' Zum ganzen Buch statt zu dieser Stelle (' + Math.round(here) + ' %)'),
+            el('button', { className: 'senden', onclick: send }, 'Veröffentlichen'), status,
+            ...(list.length ? list.map(c => {
+                const hidden = c.Spoiler || (c.Percent ?? 0) > here + 0.5, body = el('p', { className: 'text' }, c.Text);
+                const cover = el('button', { className: 'spoiler', onclick: () => cover.replaceWith(body) }, c.Spoiler ? 'Spoiler anzeigen' : 'Liegt weiter hinten. Trotzdem anzeigen');
+                return el('div', { className: 'kommentar' }, el('b', {}, c.User), el('small', {}, ' ' + new Date(c.Created).toLocaleDateString('de') + (c.Edited ? ', geändert' : '')), hidden && !c.Own ? cover : body,
+                    c.Percent == null ? '' : el('button', { className: 'stelle', onclick: () => jumpTo(c) }, 'Zur Stelle bei ' + Math.round(c.Percent) + ' %'),
+                    c.CanDelete ? el('button', { className: 'stelle', onclick: async e => { if (e.target.dataset.sicher) talk(null, await book.notes('/' + c.Id, { method: 'DELETE' })); else { e.target.dataset.sicher = 1; e.target.textContent = 'Wirklich löschen?'; } } }, 'Löschen') : '');
+            }) : [el('p', {}, 'Noch keine Kommentare. Schreib den ersten.')]));
     }
     async function toc() {
         const entries = await engine?.toc() || [];

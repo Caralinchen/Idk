@@ -58,6 +58,15 @@ Jeder Benutzer stellt seine Ansicht selbst ein, dafür braucht es keine Adminrec
 
 Blättern oder Scrollen, Farben und Schriftgröße gehören zum Konto und gelten auf allen Geräten. Unter Dashboard → Plugins → Bücherregal legt der Admin nur den Standard für Benutzer fest, die noch nichts gewählt haben.
 
+## Kommentare
+
+Alle Benutzer können Bücher kommentieren und die Kommentare der anderen lesen.
+
+- Auf der Buchseite zum ganzen Buch, im Reader mit 💬 auch zu einer bestimmten Stelle.
+- Was weiter hinten im Buch steht als der eigene Lesestand, ist verdeckt, ebenso als Spoiler markierte Kommentare.
+- Ändern kann man nur eigene Kommentare, löschen auch der Admin. Wer ein Buch nicht sehen darf, sieht auch dessen Kommentare nicht.
+- Alles liegt nur auf dem eigenen Server. In den Plugin-Einstellungen lassen sich Kommentare abschalten.
+
 ## Mehrere Versionen eines Buchs
 
 Gibt es ein Buch in mehreren Fassungen, erscheint auf der Buchseite ein Menü "Version" wie bei Filmen.

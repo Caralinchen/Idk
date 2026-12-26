@@ -1,5 +1,5 @@
 // Der Reader läuft in einem Rahmen über der Jellyfin-Oberfläche (siehe jellyfin.js) und zeigt genau ein Buch.
-import { openReader } from './reader.js?v=1.16.1';
+import { openReader } from './reader.js?v=1.17.0';
 
 export const base = location.pathname.replace(/\/Buecher\/Leser\/?$/i, '') + '/';
 const app = document.getElementById('app');
@@ -27,7 +27,7 @@ function deviceId() {
     return id;
 }
 
-export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.16.1"` + (token ? `, Token="${token}"` : '');
+export const authorization = () => `MediaBrowser Client="Buecherregal", Device="Browser", DeviceId="${deviceId()}", Version="1.17.0"` + (token ? `, Token="${token}"` : '');
 
 export async function api(path, options = {}) {
     const headers = { Authorization: authorization() };
@@ -72,7 +72,9 @@ async function start() {
             last = { Position: position, Percent: percent, Version: version };
             return api('Buecher/Lesestand/' + item.Id, { method: 'PUT', json: last, keepalive: !!final });
         };
-        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView }, last, save, async finished => {
+        // Kommentare aller Benutzer. Ohne Antwort sind sie abgeschaltet.
+        const notes = (path = '', options) => api('Buecher/Kommentare/' + item.Id + path, options).then(r => r.json());
+        openReader({ id: item.Id, title: item.Name, version, view: viewOf(list.View), keepView, notes }, last, save, async finished => {
             if (finished) {
                 try {
                     await api('Buecher/Lesestand/' + item.Id, { method: 'DELETE' });

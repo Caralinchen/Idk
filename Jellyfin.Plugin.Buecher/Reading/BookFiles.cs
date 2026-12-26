@@ -69,6 +69,9 @@ public sealed class BookFiles
         return new OpenBook(kind, kind == "unknown" ? string.Empty : TicketFor(userId, itemId, path), files);
     }
 
+    /// <summary>Liefert das Buch, wenn der Benutzer es sehen darf.</summary>
+    public Book? Find(Guid userId, Guid itemId) => _libraryManager.GetItemById<Book>(itemId, userId);
+
     /// <summary>Liefert die Fassungen eines Buchs.</summary>
     public IReadOnlyList<BookVersion>? Versions(Guid userId, Guid itemId)
         => _libraryManager.GetItemById<Book>(itemId, userId)?.Path is { Length: > 0 } path && File.Exists(path) ? BookVersions.Find(path) : null;

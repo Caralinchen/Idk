@@ -14,6 +14,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether Teile einer Fanfiction-Serie ohne eigenen Ordner erscheinen.</summary>
     public bool FlattenFanfiction { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether Benutzer Bücher kommentieren können.</summary>
+    public bool Comments { get; set; } = true;
+
     /// <summary>Gets or sets a value indicating whether "Lesen" in Jellyfin diesen Reader öffnet.</summary>
     public bool ReplaceReader { get; set; } = true;
 
