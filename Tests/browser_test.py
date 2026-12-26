@@ -398,7 +398,7 @@ with sync_playwright() as p:
         assert "archive of" in inside.evaluate(colored, "suche")[0].lower()
         inside.evaluate("""() => { const d = document.querySelector('.stage iframe').contentDocument, p = [...d.querySelectorAll('p,dd,h1')].find(p => p.textContent.trim().length > 5), r = d.createRange();
             r.selectNodeContents(p); d.getSelection().removeAllRanges(); d.getSelection().addRange(r); }""")
-        reader.locator(".auswahl .text").click(timeout=5000)
+        reader.locator(".auswahl .text:not(.alle)").click(timeout=5000)
         reader.locator(".sheet textarea").fill("Merken!")
         page.screenshot(path="dist/bilder/notiz.png")
         reader.locator(".sheet button", has_text="Speichern").click()
