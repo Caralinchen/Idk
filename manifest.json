@@ -8,6 +8,14 @@
     "category": "Books",
     "versions": [
       {
+        "version": "1.17.0.0",
+        "changelog": "- Kommentare zu Büchern, sichtbar für alle Benutzer: auf der Buchseite und im Reader zu einer bestimmten Stelle\n- Kommentare zu Stellen, die man noch nicht gelesen hat, sind verdeckt",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Caralinchen/Idk/releases/download/v1.17.0.0/buecherregal_1.17.0.0.zip",
+        "checksum": "df00cccd3ea6620fcc2194077889faf6",
+        "timestamp": "2026-12-26T01:10:28Z"
+      },
+      {
         "version": "1.16.1.0",
         "changelog": "- Auch Fanfiction als EPUB oder PDF wird nicht mehr bei Buchkatalogen gesucht, bisher galt das nur für HTML\n- Reste wie `&lt;3` verschwinden aus den Genres",
         "targetAbi": "12.4.0.0",
