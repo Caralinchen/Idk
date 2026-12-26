@@ -17,6 +17,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether Benutzer Bücher kommentieren können.</summary>
     public bool Comments { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether Benutzer einzelne Textstellen für alle kommentieren können.</summary>
+    public bool PassageComments { get; set; } = true;
+
     /// <summary>Gets or sets a value indicating whether "Lesen" in Jellyfin diesen Reader öffnet.</summary>
     public bool ReplaceReader { get; set; } = true;
 

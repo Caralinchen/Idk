@@ -99,6 +99,10 @@
                     <div class="fieldDescription">Alle Benutzer, die ein Buch sehen dürfen, können es kommentieren und die Kommentare der anderen lesen. Ohne Haken sind sie ausgeblendet, aber nicht gelöscht.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="PassageComments"><span>Textstellen im Buch kommentieren</span></label>
+                    <div class="fieldDescription">Text im Reader auswählen und dazu etwas für alle schreiben. Die Stelle ist im Buch unterstrichen. Geht bei EPUB und HTML und braucht den Haken bei „Kommentare zu Büchern“.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" id="LoadBlurb"><span>Klappentexte laden</span></label>
                     <div class="fieldDescription">Nur, wenn das Buch noch keine Beschreibung hat.</div>
                 </div>
@@ -113,7 +117,7 @@
     <script type="text/javascript">
         (function () {
             var id = '3f0c7c52-6a0e-4b0f-9a53-5d1f2b8e7a14';
-            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'FlattenFanfiction', 'Comments', 'NextPart', 'Bookmarks', 'Highlights', 'SearchInBook', 'ReadAloud', 'ComicView', 'ReadingTime', 'Statistics', 'LengthTags', 'MissingNumbers', 'LoadBlurb', 'SearchByTitle'];
+            var fields = ['ReplaceReader', 'DetectSeries', 'SortBySeries', 'FlattenFanfiction', 'Comments', 'PassageComments', 'NextPart', 'Bookmarks', 'Highlights', 'SearchInBook', 'ReadAloud', 'ComicView', 'ReadingTime', 'Statistics', 'LengthTags', 'MissingNumbers', 'LoadBlurb', 'SearchByTitle'];
             var choices = ['ReaderMode', 'ReaderTheme', 'ReaderSize'];
             var page = document.querySelector('#BuecherregalPage');
             page.addEventListener('pageshow', function () {
