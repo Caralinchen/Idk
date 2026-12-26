@@ -18,6 +18,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ProgressStore>();
         serviceCollection.AddSingleton<ViewStore>();
         serviceCollection.AddSingleton<CommentStore>();
+        serviceCollection.AddSingleton<Neighbours>();
+        serviceCollection.AddSingleton<BookmarkStore>();
+        serviceCollection.AddSingleton<StatisticStore>();
         serviceCollection.AddSingleton<BookFiles>();
         serviceCollection.AddSingleton<ReadingPosition>();
         serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();

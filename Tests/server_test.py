@@ -94,6 +94,7 @@ assert [d["Label"] for d in details] == ["Rating", "Characters", "Additional Tag
 assert not {"Tom ", " Vol", "Tom", "Vol"} & set(full(own["Id"])["Tags"]), full(own["Id"])["Tags"]
 genres = {n: sorted(full(html[n]["Id"])["Genres"]) for n in ("erste nacht", "Mondweg", "Sternweg", "Moorkarte")}
 assert genres == {"erste nacht": ["Fanfiction"], "Mondweg": ["Fanfiction", "Mein Genre"], "Sternweg": ["Fanfiction"], "Moorkarte": []}, genres
+assert "Kurz (unter 30 min)" in full(own["Id"])["Tags"], full(own["Id"])["Tags"]
 print("Fanfiction-Tags übernommen")
 # Ordnerregeln, auch nach dem zweiten Scan
 time.sleep(5)
@@ -134,7 +135,42 @@ call(f"Buecher/Lesestand/{book}", "PUT", {"Position": "epubcfi(/6/2)", "Percent"
 assert call("Buecher/Lesestand")[book]["Percent"] == 42.5
 resume = f"UserItems/Resume?userId={login['User']['Id']}&mediaTypes=Book"
 assert [i["Id"] for i in call(resume)["Items"]] == [book]
-call(f"Buecher/Lesestand/{book}", "DELETE")
+time.sleep(2)
+call(f"Buecher/Lesestand/{book}", "PUT", {"Position": "epubcfi(/6/2)", "Percent": 43})
+call(f"Buecher/Lesestand/{book}?gelesen=true", "DELETE")
+month = call("Buecher/Statistik")[0]
+assert 1 < month["Seconds"] < 60 and len(month["Finished"]) == 1, month
+# Jeder Schalter wirkt auch auf dem Server.
+def status(path, method="GET", body=None):
+    try:
+        call(path, method, body); return 200
+    except urllib.error.HTTPError as e:
+        return e.code
+switches = {"NextPart": (f"Buecher/Nachbarn/{book}",), "Statistics": ("Buecher/Statistik",), "Comments": (f"Buecher/Kommentare/{book}",), "ComicView": (f"Buecher/Ansicht/Serie/{book}", "PUT", {"Rtl": True, "Double": False, "Crop": False})}
+assert all(status(*c) == 200 for c in switches.values()) and call(config_path)["MissingNumbers"] is False
+for name, request in switches.items():
+    call(config_path, "POST", {**call(config_path), name: False})
+    assert status(*request) == 404, name
+    if name != "Comments":
+        assert call(f"Buecher/Versionen/{book}")["Features"][name] is False, name
+    call(config_path, "POST", {**call(config_path), name: True})
+marks = f"Buecher/Lesezeichen/{book}"
+assert status(marks, "POST", {"Percent": 5, "Color": "lila"}) == 400 and status(marks, "POST", {"Percent": 500}) == 400
+item = full(own["Id"])
+item["Tags"] += ["Mein Tag"]
+call(f"Items/{item['Id']}", "POST", item)
+assert {"Kurz (unter 30 min)", "Mein Tag"} <= set(full(own["Id"])["Tags"])
+call(config_path, "POST", {**call(config_path), "Bookmarks": False, "Highlights": False, "LengthTags": False})
+assert status(marks) == 404
+call("Library/Refresh", "POST")
+wait("Tags nach Länge entfernt", lambda: "Kurz (unter 30 min)" not in full(own["Id"])["Tags"] or None, 90)
+assert {"Deutsch", "Mein Tag"} <= set(full(own["Id"])["Tags"])
+call(config_path, "POST", {**call(config_path), "Bookmarks": True, "Highlights": True, "LengthTags": True})
+assert call(marks) == []
+made = call(marks, "POST", {"Position": "x", "Percent": 5, "Text": "Zitat", "Color": "blau"})[0]
+assert call(f"{marks}/{made['Id']}", "PUT", {"Note": "Hm"})[0]["Note"] == "Hm" and status(f"{marks}/{made['Id']}", "PUT", {"Note": "x" * 2001}) == 400
+assert call(f"{marks}/{made['Id']}", "DELETE") == []
+print("Schalter wirken")
 assert call("Buecher/Lesestand") == {}
 assert call(resume)["Items"] == []
 token = None

@@ -15,6 +15,10 @@ public static partial class FanfictionInfo
 {
     public const string Genre = "Fanfiction";
 
+    private const string Unfinished = "Noch nicht fertig";
+
+    private static readonly string[] _lengths = ["Kurz (unter 30 min)", "Mittel (30 min bis 2 Std.)", "Lang (2 bis 5 Std.)", "Roman (über 5 Std.)"];
+
     private static readonly ConcurrentDictionary<string, (DateTime Changed, IReadOnlyList<FanfictionDetail> Details)> _cache = new(StringComparer.Ordinal);
 
     /// <summary>Liefert die Zeilen in der Reihenfolge der Datei, bei anderen Büchern eine leere Liste.</summary>
@@ -113,6 +117,29 @@ public static partial class FanfictionInfo
         return result.Length == genres.Count && result.All(g => genres.Contains(g, StringComparer.OrdinalIgnoreCase)) ? null : result;
     }
 
+    /// <summary>Liest die Wortzahl aus der Statistik.</summary>
+    public static long? Words(IReadOnlyList<FanfictionDetail> details)
+        => details.FirstOrDefault(d => IsLabel(d, "Stats"))?.Values[0] is { } stats && WordsRegex().Match(stats) is { Success: true } m
+            && long.TryParse(m.Groups[1].Value.Replace(",", string.Empty, StringComparison.Ordinal), out var words) ? words : null;
+
+    /// <summary>Setzt die Tags nach Länge oder entfernt sie wieder. Liefert null, wenn alles stimmt.</summary>
+    public static string[]? LengthTags(IReadOnlyList<FanfictionDetail> details, IReadOnlyCollection<string> tags, bool wanted)
+    {
+        var right = new List<string>();
+        if (wanted && Words(details) is { } words)
+        {
+            // Gerechnet mit 220 Wörtern pro Minute, wie auf der Buchseite.
+            right.Add(_lengths[(words / 220.0) switch { < 30 => 0, < 120 => 1, < 300 => 2, _ => 3 }]);
+            if (ChaptersRegex().Match(details.First(d => IsLabel(d, "Stats")).Values[0]) is { Success: true } m && m.Groups[1].Value != m.Groups[2].Value)
+            {
+                right.Add(Unfinished);
+            }
+        }
+
+        var result = tags.Where(t => !_lengths.Contains(t) && t != Unfinished).Concat(right).ToArray();
+        return result.Length == tags.Count && result.All(tags.Contains) ? null : result;
+    }
+
     // Jellyfin speichert Tags mit "|" als Trenner, deshalb steht im Tag ein sehr ähnliches Zeichen.
     private static string Clean(string tag) => tag.Replace('|', '\u00A6');
 
@@ -178,6 +205,12 @@ public static partial class FanfictionInfo
 
     [GeneratedRegex("^fan[ _-]?fictions?$", RegexOptions.IgnoreCase)]
     private static partial Regex FolderRegex();
+
+    [GeneratedRegex(@"\bWords: ([0-9,]+)")]
+    private static partial Regex WordsRegex();
+
+    [GeneratedRegex(@"\bChapters: ([0-9]+)/([0-9]+|\?)")]
+    private static partial Regex ChaptersRegex();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();

@@ -34,7 +34,13 @@ public class FanfictionTagsProvider : ICustomMetadataProvider<Book>, IHasItemCha
         }
 
         var details = FanfictionInfo.Read(item.Path);
-        var tags = item.LockedFields.Contains(MetadataField.Tags) ? null : FanfictionInfo.Update(details, item.Tags);
+        string[]? tags = null;
+        if (!item.LockedFields.Contains(MetadataField.Tags))
+        {
+            tags = FanfictionInfo.Update(details, item.Tags);
+            tags = FanfictionInfo.LengthTags(details, tags ?? item.Tags, Plugin.Options.LengthTags) ?? tags;
+        }
+
         var genres = item.LockedFields.Contains(MetadataField.Genres) || !FanfictionInfo.IsFanfiction(item.Path, details)
             ? null : FanfictionInfo.Genres(details, item.Genres, tags ?? item.Tags);
         return (tags, genres);

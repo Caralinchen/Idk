@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.18.0.0
+Alle neuen Funktionen haben einen eigenen Schalter in den Plugin-Einstellungen.
+- Nächster Teil: "Teil 2 von 75" mit Vor und Zurück auf der Buchseite, am Ende eines Buchs geht es direkt weiter
+- Lesezeichen und farbige Markierungen mit Notiz, nur für das eigene Konto sichtbar
+- Suche im Buch bei EPUB, HTML und PDF
+- Vorlesen mit den Stimmen des Geräts
+- Comics und Manga: Leserichtung, Doppelseite und Ränder abschneiden, je Serie gemerkt
+- Fanfiction: geschätzte Lesezeit und Tags nach Länge
+- Lesestatistik je Benutzer unter Einstellungen → Bücher lesen
+- Fehlende Heft- und Bandnummern nachtragen (ab Werk aus)
+
 ## 1.17.0.0
 - Kommentare zu Büchern, sichtbar für alle Benutzer: auf der Buchseite und im Reader zu einer bestimmten Stelle
 - Kommentare zu Stellen, die man noch nicht gelesen hat, sind verdeckt

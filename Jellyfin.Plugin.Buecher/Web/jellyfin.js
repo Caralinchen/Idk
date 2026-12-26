@@ -19,7 +19,7 @@ const chosen = new Map();
 document.addEventListener('viewshow', async e => {
     const page = e.target;
     if (page?.id !== 'itemDetailPage') return;
-    page.querySelectorAll('.buecherVersionen, .buecherTags, .buecherKommentare').forEach(x => x.remove());
+    page.querySelectorAll('.buecherVersionen, .buecherTags, .buecherKommentare, .buecherNachbarn').forEach(x => x.remove());
     page.classList.remove('buecherMitTags', 'buecherGenresDoppelt');
     page.buecherWaechter?.disconnect();
     const id = new URLSearchParams(location.hash.split('?')[1]).get('id'), api = window.ApiClient;
@@ -32,10 +32,11 @@ document.addEventListener('viewshow', async e => {
         if (!current()) return;
         if (list.Versions.length > 1) versionMenu(page, id, list);
         comments(page, api, item, current);
+        if (list.Features.NextPart) neighbours(page, api, id, item, current);
         let details = list.Details;
         const pdf = list.Versions.find(v => v.Name.startsWith('PDF'));
         if (!details.length && pdf) details = await pdfDetails(api, id, pdf.Id);
-        if (current() && details.length) tagRows(page, item, details, current);
+        if (current() && details.length) tagRows(page, item, details, current, list.Features.ReadingTime);
     } catch (error) {
         console.warn('Bücherregal: Angaben nicht geladen', error);
     }
@@ -108,6 +109,32 @@ async function comments(page, api, item, current) {
     page.querySelector('.itemDetailsGroup').after(box);
 }
 
+// "Teil 2 von 75" mit Vor und Zurück auf der Buchseite.
+async function neighbours(page, api, id, item, current) {
+    const near = await api.getJSON(api.getUrl('Buecher/Nachbarn/' + id)).catch(() => null);
+    if (!current() || !near || near.Count < 2) return;
+    const de = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('de');
+    const row = document.createElement('div');
+    row.className = 'buecherNachbarn';
+    row.style.cssText = 'display:flex;gap:1em;align-items:center;flex-wrap:wrap;margin:.6em 0';
+    const link = (to, text) => {
+        if (!to) return;
+        const a = document.createElement('a');
+        a.className = 'emby-button button-link';
+        a.style.color = 'inherit';
+        a.href = '#/details?id=' + to.Id + '&serverId=' + item.ServerId;
+        a.textContent = text;
+        a.title = to.Name;
+        row.append(a);
+    };
+    link(near.Previous, '‹ ' + (de ? 'Voriger' : 'Previous'));
+    const middle = document.createElement('span');
+    middle.textContent = de ? `Teil ${near.Position} von ${near.Count}` : `Part ${near.Position} of ${near.Count}`;
+    row.append(middle);
+    link(near.Next, (de ? 'Nächster' : 'Next') + ' ›');
+    page.querySelector('.mainDetailButtons').after(row);
+}
+
 // Versionsmenü an derselben Stelle und im selben Stil wie bei Filmen.
 function versionMenu(page, id, list) {
     const place = page.querySelector('.trackSelections') || page.querySelector('.mainDetailButtons');
@@ -131,7 +158,7 @@ const germanStats = { Published: 'Veröffentlicht', Completed: 'Abgeschlossen', 
 
 // Die Angaben von Archive of Our Own als weitere Zeilen unter Autor und Studio.
 // Aufbau und Klassen sind die von Jellyfin, damit jedes Design sie genauso gestaltet.
-function tagRows(page, item, details, current) {
+function tagRows(page, item, details, current, time) {
     if (!document.getElementById('buecherTagsStil')) {
         const style = document.createElement('style');
         style.id = 'buecherTagsStil';
@@ -153,6 +180,9 @@ function tagRows(page, item, details, current) {
         values.className = 'focuscontainer-x MuiBox-root';
         label.textContent = de && german[d.Label] || d.Label;
         const list = d.Label === 'Stats' ? d.Values[0].split(/\s+(?=[A-Z][a-z]+: )/) : d.Values;
+        // Ungefähre Lesezeit bei 220 Wörtern pro Minute.
+        const words = time && d.Label === 'Stats' && Number((d.Values[0].match(/Words: ([\d,]+)/) || [])[1]?.replace(/,/g, ''));
+        if (words) { const minutes = Math.max(1, Math.round(words / 220)); list.push((de ? 'Lesezeit: etwa ' : 'Reading time: about ') + (minutes < 90 ? minutes + ' min' : Math.round(minutes / 60) + (de ? ' Std.' : ' h'))); }
         list.forEach((value, i) => {
             const part = document.createElement('span'), link = document.createElement('a');
             // Bei "Part 1 of Serie" führt der Name der Serie zu allen Teilen.
@@ -239,7 +269,7 @@ function readingSettings() {
         + `<div class="selectContainer"><select is="emby-select" name="Mode" label="Leseweise">${options([['blaettern', 'Blättern'], ['scrollen', 'Scrollen']])}</select></div>`
         + `<div class="selectContainer"><select is="emby-select" name="Theme" label="Farben">${options([['hell', 'Hell'], ['sepia', 'Sepia'], ['dunkel', 'Dunkel']])}</select></div>`
         + `<div class="selectContainer"><select is="emby-select" name="Size" label="Schriftgröße">${options(sizes.map(n => [n, n + ' %']))}</select>`
-        + '<div class="fieldDescription" role="status">Gilt für dein Konto auf allen Geräten.</div></div></form></div>');
+        + '<div class="fieldDescription" role="status">Gilt für dein Konto auf allen Geräten.</div></div><div class="buecherStatistik"></div></form></div>');
     const box = before.parentElement.querySelector('.buecherAnsicht'), link = box.querySelector('a'), form = box.querySelector('form'), status = box.querySelector('[role=status]');
     const url = api.getUrl('Buecher/Ansicht');
     link.addEventListener('click', async e => {
@@ -254,6 +284,7 @@ function readingSettings() {
         // Im Reader sind auch Zwischenschritte möglich.
         if (!sizes.includes(view.Size)) form.elements.Size.add(new Option(view.Size + ' %', view.Size));
         form.elements.Size.value = String(view.Size);
+        statistics(api, form.querySelector('.buecherStatistik'));
     });
     form.addEventListener('submit', e => e.preventDefault());
     form.addEventListener('change', async () => {
@@ -265,6 +296,21 @@ function readingSettings() {
             status.textContent = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
         }
     });
+}
+
+// Lesezeit und ausgelesene Bücher je Monat, nur für das eigene Konto.
+async function statistics(api, box) {
+    let months;
+    try { months = await api.getJSON(api.getUrl('Buecher/Statistik')); } catch { return box.replaceChildren(); }
+    const time = seconds => { const m = Math.round(seconds / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' Std.' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
+    const text = (seconds, books, words) => [time(seconds) + ' gelesen', books === 1 ? '1 Buch beendet' : books + ' Bücher beendet', words ? words.toLocaleString('de') + ' Wörter Fanfiction' : ''].filter(Boolean).join(', ');
+    const line = (name, value) => { const p = document.createElement('p'), b = document.createElement('strong'); b.textContent = name + ': '; p.append(b, value); p.style.margin = '.4em 0'; return p; };
+    const title = document.createElement('h3'), sum = f => months.reduce((x, m) => x + f(m), 0);
+    title.textContent = 'Deine Lesestatistik';
+    box.replaceChildren(title, ...(months.length ? [
+        line('Insgesamt', text(sum(m => m.Seconds), new Set(months.flatMap(m => m.Finished)).size, sum(m => m.Words))),
+        ...months.slice(0, 12).map(m => line(new Date(m.Month + '-15').toLocaleDateString('de', { month: 'long', year: 'numeric' }), text(m.Seconds, m.Finished.length, m.Words)))
+    ] : [line('Noch leer', 'Ab jetzt wird gezählt, wenn du liest.')]));
 }
 
 // Jellyfin schreibt bei Büchern die Serie groß und den Titel klein darunter. Hier steht der Titel oben.
@@ -334,6 +380,14 @@ window.buecherregalPlayer = async () => class {
         if (e.origin !== location.origin || e.source !== this.frame?.contentWindow || e.data?.buecherregal === undefined) return;
         this.percent = Number(e.data.prozent) || 0;
         if (e.data.buecherregal === 'zu') this.stop();
+        if (e.data.buecherregal === 'weiter') this.follow(e.data.id);
+    }
+
+    // Der nächste Teil öffnet sich im selben Reader, dahinter wechselt die Buchseite mit.
+    async follow(id) {
+        const item = await ApiClient.getItem(ApiClient.getCurrentUserId(), id);
+        location.replace('#/details?id=' + id + '&serverId=' + item.ServerId);
+        return this.play({ items: [item], startPositionTicks: item.UserData?.PlaybackPositionTicks || 0 });
     }
 
     close() {

@@ -5,7 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.Buecher.Reading;
 
 /// <summary>Fassungen eines Buchs, die zuletzt gelesene und bei Fanfiction der Kasten mit den Tags.</summary>
-public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected, IReadOnlyList<Fanfiction.FanfictionDetail> Details, ReaderView View);
+public sealed record VersionList(IReadOnlyList<BookVersion> Versions, string Selected, IReadOnlyList<Fanfiction.FanfictionDetail> Details, ReaderView View, ReaderFeatures Features, SeriesView? Comic);
+
+/// <summary>Was in den Plugin-Einstellungen eingeschaltet ist.</summary>
+public sealed record ReaderFeatures(bool Comments, bool NextPart, bool Bookmarks, bool Highlights, bool SearchInBook, bool ReadAloud, bool ComicView, bool ReadingTime, bool Statistics)
+{
+    public static ReaderFeatures Of(Configuration.PluginConfiguration o)
+        => new(o.Comments, o.NextPart, o.Bookmarks, o.Highlights, o.SearchInBook, o.ReadAloud, o.ComicView, o.ReadingTime, o.Statistics);
+}
+
+/// <summary>Neue Notiz zu einer Markierung.</summary>
+public sealed record NoteInput([StringLength(2000)] string? Note);
 
 /// <summary>Neuer Lesestand.</summary>
 public sealed class ProgressUpdate
@@ -112,7 +122,7 @@ public class BuecherController : ControllerBase
         var last = _store.Get(user).GetValueOrDefault(itemId.ToString("N"))?.Version;
         return new VersionList(versions, versions.Any(v => v.Id == last) ? last! : string.Empty,
             versions.Select(v => Fanfiction.FanfictionInfo.Read(v.Path)).FirstOrDefault(d => d.Count > 0) ?? [],
-            _views.Get(user));
+            _views.Get(user), ReaderFeatures.Of(Plugin.Options), Plugin.Options.ComicView ? _views.GetSeries(user, SeriesKey(itemId, user)) : null);
     }
 
     /// <summary>Liefert Abschnitte eines PDFs. Das Ticket ersetzt die Anmeldung.</summary>
@@ -188,6 +198,65 @@ public class BuecherController : ControllerBase
         return action(book, user) ? Ok(comments.Get(book, user, IsAdmin)) : Forbid();
     }
 
+    /// <summary>Liefert den vorigen und nächsten Teil der Serie.</summary>
+    [HttpGet("Nachbarn/{itemId}")]
+    [Authorize]
+    public ActionResult<NeighbourList> GetNeighbours([FromRoute, Required] Guid itemId, [FromServices] Neighbours neighbours)
+        => UserId() is not { } user ? Forbid() : Plugin.Options.NextPart && neighbours.Find(user, itemId) is { } list ? list : NotFound();
+
+    /// <summary>Liefert die eigenen Lesezeichen und Markierungen.</summary>
+    [HttpGet("Lesezeichen/{itemId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<Bookmark>> GetBookmarks([FromRoute, Required] Guid itemId, [FromServices] BookmarkStore marks)
+        => Marked(itemId, user => marks.Get(user, itemId));
+
+    [HttpPost("Lesezeichen/{itemId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<Bookmark>> AddBookmark([FromRoute, Required] Guid itemId, [FromBody, Required] BookmarkInput input, [FromServices] BookmarkStore marks)
+        => Marked(itemId, user => marks.Add(user, itemId, input));
+
+    [HttpPut("Lesezeichen/{itemId}/{markId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<Bookmark>> SetBookmarkNote([FromRoute, Required] Guid itemId, [FromRoute, Required] Guid markId, [FromBody, Required] NoteInput input, [FromServices] BookmarkStore marks)
+        => Marked(itemId, user => marks.SetNote(user, itemId, markId, input.Note));
+
+    [HttpDelete("Lesezeichen/{itemId}/{markId}")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<Bookmark>> DeleteBookmark([FromRoute, Required] Guid itemId, [FromRoute, Required] Guid markId, [FromServices] BookmarkStore marks)
+        => Marked(itemId, user => marks.Remove(user, itemId, markId));
+
+    private ActionResult<IReadOnlyList<Bookmark>> Marked(Guid itemId, Func<Guid, IReadOnlyList<Bookmark>?> action)
+        => UserId() is not { } user ? Forbid()
+            : (Plugin.Options.Bookmarks || Plugin.Options.Highlights) && _books.Find(user, itemId) is not null && action(user) is { } list ? Ok(list) : NotFound();
+
+    /// <summary>Liefert die eigene Lesestatistik.</summary>
+    [HttpGet("Statistik")]
+    [Authorize]
+    public ActionResult<IReadOnlyList<ReadingMonth>> GetStatistics([FromServices] StatisticStore statistics)
+        => UserId() is not { } user ? Forbid() : Plugin.Options.Statistics ? Ok(statistics.Get(user)) : NotFound();
+
+    /// <summary>Speichert Leserichtung und Seitenansicht für die Serie dieses Buchs.</summary>
+    [HttpPut("Ansicht/Serie/{itemId}")]
+    [Authorize]
+    public ActionResult SetSeriesView([FromRoute, Required] Guid itemId, [FromBody, Required] SeriesView view)
+    {
+        if (UserId() is not { } user)
+        {
+            return Forbid();
+        }
+
+        if (!Plugin.Options.ComicView || _books.Find(user, itemId) is null)
+        {
+            return NotFound();
+        }
+
+        _views.SetSeries(user, SeriesKey(itemId, user), view);
+        return NoContent();
+    }
+
+    private string SeriesKey(Guid itemId, Guid user)
+        => _books.Find(user, itemId)?.SeriesName is { Length: > 0 } series ? TextTools.Key(series) : itemId.ToString("N");
+
     /// <summary>Liefert die Ansicht des angemeldeten Benutzers.</summary>
     [HttpGet("Ansicht")]
     [Authorize]
@@ -205,7 +274,7 @@ public class BuecherController : ControllerBase
 
     [HttpPut("Lesestand/{itemId}")]
     [Authorize]
-    public ActionResult SetProgress([FromRoute, Required] Guid itemId, [FromBody, Required] ProgressUpdate update)
+    public ActionResult SetProgress([FromRoute, Required] Guid itemId, [FromBody, Required] ProgressUpdate update, [FromServices] StatisticStore statistics)
     {
         if (UserId() is not { } user)
         {
@@ -218,12 +287,17 @@ public class BuecherController : ControllerBase
         }
 
         _store.Set(user, itemId, update.Position, update.Percent, update.Version ?? string.Empty);
+        if (Plugin.Options.Statistics)
+        {
+            statistics.Moved(user, itemId, DateTime.UtcNow);
+        }
+
         return NoContent();
     }
 
     [HttpDelete("Lesestand/{itemId}")]
     [Authorize]
-    public ActionResult DeleteProgress([FromRoute, Required] Guid itemId)
+    public ActionResult DeleteProgress([FromRoute, Required] Guid itemId, [FromQuery] bool gelesen, [FromServices] StatisticStore statistics)
     {
         if (UserId() is not { } user)
         {
@@ -232,6 +306,11 @@ public class BuecherController : ControllerBase
 
         _store.Remove(user, itemId);
         _position.Set(user, itemId, 0);
+        if (gelesen && Plugin.Options.Statistics && _books.Find(user, itemId) is { } book)
+        {
+            statistics.Finished(user, itemId, Fanfiction.FanfictionInfo.Words(Fanfiction.FanfictionInfo.Read(book.Path)) ?? 0, DateTime.UtcNow);
+        }
+
         return NoContent();
     }
 

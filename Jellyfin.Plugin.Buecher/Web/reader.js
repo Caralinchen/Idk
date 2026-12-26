@@ -1,10 +1,12 @@
-import { api, base, el } from './app.js?v=1.17.0';
+import { api, base, el } from './app.js?v=1.18.0';
 
 const root = document.getElementById('reader');
+const inks = { gelb: 'Gelb', gruen: 'Grün', blau: 'Blau', rosa: 'Rosa' };
+const inkRules = '::highlight(gelb){background-color:#ffd54a99}::highlight(gruen){background-color:#7bd38a99}::highlight(blau){background-color:#7ab8ff99}::highlight(rosa){background-color:#ff9ac199}::highlight(suche){background-color:#ff8c1a;color:#000}';
 const colors = { hell: ['#ffffff', '#1c1c1c'], sepia: ['#f5ecd9', '#3c2f20'], dunkel: ['#151515', '#cfcfcf'] };
 
 function script(name) {
-    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.17.0`, onload: ok, onerror: no })));
+    return new Promise((ok, no) => document.head.append(el('script', { src: `${base}Buecher/Datei/${name}?v=1.18.0`, onload: ok, onerror: no })));
 }
 
 // Das Buch auf dem Server öffnen und die passende Bibliothek laden.
@@ -29,6 +31,12 @@ export async function openReader(book, saved, save, onClose) {
     const keep = () => { latest = { Mode: settings.scroll ? 'scrollen' : 'blaettern', Theme: settings.theme, Size: settings.size }; if (!busy) send(); };
     let latest = null, busy = false;
     async function send() { busy = true; while (latest) { const view = latest; latest = null; await book.keepView(view); } busy = false; }
+    const on = book.on;
+    // Leserichtung, Doppelseite und Ränder gelten je Serie. Ohne eigene Wahl entscheidet beim Manga die Angabe in der Datei.
+    let comicView = on.ComicView ? book.comic : null;
+    Object.assign(settings, { rtl: !!comicView?.Rtl, double: !!comicView?.Double, crop: !!comicView?.Crop });
+    const keepSeries = () => { comicView = { Rtl: settings.rtl, Double: settings.double, Crop: settings.crop }; book.keepComic(comicView); };
+    let marks = [], hit = null, found = null;
     let engine = null, closed = false, timer = null, pending = null, percent = saved?.Percent || 0, position = saved?.Position, jump = saved && !saved.Position ? saved.Percent : 0, run = 0;
 
     const stage = el('div', { className: 'stage' }, el('p', { className: 'hint' }, 'Buch wird geöffnet …'));
@@ -38,7 +46,7 @@ export async function openReader(book, saved, save, onClose) {
     const note = el('span', { role: 'status' });
     const button = (label, text, onclick) => el('button', { 'aria-label': label, title: label, onclick }, text);
     root.replaceChildren(
-        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', toc), el('span', { className: 'title' }, book.title), button('Kommentare', '💬', talk), button('Darstellung', 'Aa', look)),
+        el('div', { className: 'rbar' }, button('Buch schließen', '✕', () => history.back()), button('Inhalt', '☰', () => toc()), el('span', { className: 'title' }, book.title), on.Comments && button('Kommentare', '💬', talk), button('Darstellung', 'Aa', look)),
         frame,
         el('div', { className: 'rbar foot' }, button('Zurückblättern', '‹', () => engine?.prev()), slider, output, note, button('Weiterblättern', '›', () => engine?.next())));
     root.className = settings.theme; root.hidden = false;
@@ -56,24 +64,33 @@ export async function openReader(book, saved, save, onClose) {
         if (closed) return;
         position = where; percent = value; slider.value = value; output.textContent = Math.round(value) + ' %';
         pending = [where, value]; clearTimeout(timer); timer = setTimeout(flush, 1200);
+        offer(value >= 99);
     };
+    // Am Ende eines Teils geht es direkt mit dem nächsten weiter.
+    let follow = null, next = null;
+    book.next.then(n => { next = n; if (!closed) offer(percent >= 99); });
+    function offer(show) {
+        const old = root.querySelector('.weiter');
+        if (!show || !next) return old?.remove();
+        if (!old) frame.append(el('div', { className: 'weiter' }, el('button', { onclick: () => { follow = next.Id; history.back(); } }, 'Nächster Teil: ' + next.Name + ' ›')));
+    }
     const hide = () => { if (document.visibilityState === 'hidden') flush(true); };
     const keys = e => {
         // Beim Schreiben gehören die Pfeiltasten dem Textfeld.
         if (e.target.closest?.('textarea,input,select') && e.key !== 'Escape') return;
-        if (e.key === 'ArrowRight' || e.key === 'PageDown') engine?.next();
-        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') engine?.prev();
+        if (e.key === 'PageDown' || e.key === (settings.rtl ? 'ArrowLeft' : 'ArrowRight')) engine?.next();
+        else if (e.key === 'PageUp' || e.key === (settings.rtl ? 'ArrowRight' : 'ArrowLeft')) engine?.prev();
         else if (e.key === 'Escape') { const s = root.querySelector('.sheet'); s ? s.remove() : history.back(); }
     };
     const close = async () => {
         if (closed) return;
-        closed = true;
+        closed = true; hush();
         document.removeEventListener('visibilitychange', hide); document.removeEventListener('keydown', keys); window.removeEventListener('popstate', close);
         root.hidden = true; document.body.style.overflow = '';
         await flush(true);
         try { engine?.destroy(); } catch { /* egal */ }
         root.replaceChildren();
-        onClose(percent >= 99);
+        onClose(percent >= 99, follow);
     };
     document.addEventListener('visibilitychange', hide); document.addEventListener('keydown', keys); window.addEventListener('popstate', close);
 
@@ -93,7 +110,6 @@ export async function openReader(book, saved, save, onClose) {
             try { talk(null, await book.notes('', { method: 'POST', json: { Text: text.value, Percent: whole.checked ? null : here, Position: whole.checked ? null : String(where ?? ''), Version: book.version } })); }
             catch { status.textContent = 'Das hat nicht geklappt. Dein Text steht noch da.'; }
         };
-        const jumpTo = c => { root.querySelector('.sheet')?.remove(); const same = (c.Version || '') === (book.version || '') && c.Position; position = same ? c.Position : null; jump = same ? 0 : c.Percent; percent = c.Percent; start(); };
         sheet(el('h2', {}, 'Kommentare'), text, el('label', { className: 'wahl' }, whole, ' Zum ganzen Buch statt zu dieser Stelle (' + Math.round(here) + ' %)'),
             el('button', { className: 'senden', onclick: send }, 'Veröffentlichen'), status,
             ...(list.length ? list.map(c => {
@@ -104,9 +120,141 @@ export async function openReader(book, saved, save, onClose) {
                     c.CanDelete ? el('button', { className: 'stelle', onclick: async e => { if (e.target.dataset.sicher) talk(null, await book.notes('/' + c.Id, { method: 'DELETE' })); else { e.target.dataset.sicher = 1; e.target.textContent = 'Wirklich löschen?'; } } }, 'Löschen') : '');
             }) : [el('p', {}, 'Noch keine Kommentare. Schreib den ersten.')]));
     }
+    // Eine gemerkte Stelle gilt nur in ihrer Fassung, in den anderen hilft der Anteil am Buch.
+    function jumpTo(c) {
+        root.querySelector('.sheet')?.remove();
+        hush();
+        const same = (c.Version || '') === (book.version || '') && c.Position;
+        position = same ? c.Position : null; jump = same ? 0 : c.Percent; percent = c.Percent;
+        return start();
+    }
+
+    // Lesezeichen sind Einträge ohne Text, Markierungen haben den markierten Text dabei.
+    const change = async (path, options) => { marks = await book.marks(path, options); engine?.paint?.(); };
+    if (on.Bookmarks || on.Highlights) change().catch(() => {});
+    const failed = status => () => { status.textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.'; };
+    function markRow(m) {
+        const status = el('small', { role: 'status' }), when = `${Math.round(m.Percent)} %  ·  ${new Date(m.Created).toLocaleDateString('de')}`;
+        return el('div', { className: 'marke' + (m.Color ? ' ' + m.Color : '') },
+            el('button', { className: 'ziel', onclick: () => jumpTo(m) }, m.Text ? el('span', { className: 'zitat' }, m.Text) : null, m.Note ? el('span', { className: 'notiz' }, m.Note) : null, el('small', {}, when)),
+            el('button', { className: 'klein', 'aria-label': 'Notiz bearbeiten', title: 'Notiz bearbeiten', onclick: () => edit(m) }, '✎'),
+            el('button', { className: 'klein', 'aria-label': m.Text ? 'Markierung löschen' : 'Lesezeichen löschen', title: 'Löschen', onclick: () => change('/' + m.Id, { method: 'DELETE' }).then(() => toc()).catch(failed(status)) }, '✕'), status);
+    }
+    function edit(m) {
+        const text = el('textarea', { rows: 5, maxLength: 2000, 'aria-label': 'Notiz', placeholder: 'Deine Notiz, nur für dich sichtbar' }, m.Note || ''), status = el('p', { role: 'status' });
+        sheet(el('h2', {}, 'Notiz'), m.Text ? el('p', { className: 'zitat ' + m.Color }, m.Text) : null, text,
+            el('button', { className: 'senden', onclick: () => change('/' + m.Id, { method: 'PUT', json: { Note: text.value } }).then(() => root.querySelector('.sheet')?.remove()).catch(failed(status)) }, 'Speichern'),
+            el('button', { onclick: () => change('/' + m.Id, { method: 'DELETE' }).then(() => root.querySelector('.sheet')?.remove()).catch(failed(status)) }, m.Text ? 'Markierung löschen' : 'Lesezeichen löschen'), status);
+        text.focus();
+    }
     async function toc() {
-        const entries = await engine?.toc() || [];
-        sheet(el('h2', {}, 'Inhalt'), ...(entries.length ? entries.map(t => { const b = el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); t.go(); } }, t.label); b.style.paddingLeft = t.depth + 0.3 + 'rem'; return b; }) : [el('p', {}, 'Dieses Buch hat kein Inhaltsverzeichnis.')]));
+        const entries = await engine?.toc() || [], places = marks.filter(m => !m.Text), texts = marks.filter(m => m.Text), status = el('p', { role: 'status' });
+        const group = (title, ...rows) => [el('h2', {}, title), ...rows];
+        sheet(...(on.SearchInBook && engine?.search ? search() : []),
+            ...(on.Bookmarks ? group('Lesezeichen', el('button', { className: 'neu', onclick: () => change('', { method: 'POST', json: { Position: String(position ?? ''), Percent: percent, Version: book.version } }).then(() => toc()).catch(failed(status)) }, '＋ Diese Stelle merken'), status, ...places.map(markRow)) : []),
+            ...(on.Highlights && texts.length ? group('Markierungen', ...texts.map(markRow)) : []),
+            ...group('Inhalt', ...(entries.length ? entries.map(t => { const b = el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); t.go(); } }, t.label); b.style.paddingLeft = t.depth + 0.3 + 'rem'; return b; }) : [el('p', {}, 'Dieses Buch hat kein Inhaltsverzeichnis.')])));
+    }
+
+    // Suche im ganzen Buch. Die Treffer bleiben stehen, damit man nacheinander hinspringen kann.
+    let seeking = 0;
+    function search() {
+        const field = el('input', { type: 'search', 'aria-label': 'Im Buch suchen', placeholder: 'Im Buch suchen', value: found?.query || '', enterKeyHint: 'search' });
+        const status = el('p', { role: 'status' }), list = el('div', { className: 'treffer' });
+        const row = h => el('button', { onclick: () => { hit = h.Position; jumpTo(h); } }, h.before, el('mark', {}, h.match), h.after, el('small', {}, ` ${Math.round(h.Percent)} %`));
+        const count = done => { status.textContent = found.hits.length >= 200 ? 'Die ersten 200 Treffer' : done ? (found.hits.length === 1 ? '1 Treffer' : `${found.hits.length} Treffer`) : `Suche läuft … ${found.hits.length} Treffer`; };
+        const run = async e => {
+            e.preventDefault();
+            const query = field.value.trim().replace(/\s+/g, ' '), mine = ++seeking;
+            list.replaceChildren(); status.textContent = ''; hit = null; found = null; engine?.paint?.();
+            if (query.length < 2) { status.textContent = query ? 'Bitte mindestens zwei Zeichen eingeben.' : ''; return; }
+            const mineFound = found = { query, hits: [] };
+            count(false);
+            const words = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+').replace(/['’]/g, "['’]"), 'giu');
+            try {
+                await engine.search(words, h => {
+                    if (closed || mine !== seeking || mineFound.hits.length >= 200) return false;
+                    h.Version = book.version;
+                    mineFound.hits.push(h); list.append(row(h)); count(false);
+                    return true;
+                });
+                if (mine === seeking && !closed) count(true);
+            } catch (x) { console.error(x); if (mine === seeking) status.textContent = 'Die Suche hat nicht geklappt.'; }
+        };
+        if (found) { list.append(...found.hits.map(row)); count(true); }
+        return [el('h2', {}, 'Suche'), el('form', { className: 'suche', onsubmit: run }, field, el('button', { type: 'submit' }, 'Suchen')), status, list];
+    }
+
+    // Ist Text ausgewählt, erscheint unten eine Leiste mit Farben.
+    function selected(range, cfi) {
+        root.querySelector('.auswahl')?.remove();
+        const text = range?.toString().replace(/\s+/g, ' ').trim();
+        if (!text || !on.Highlights) return;
+        const here = percent, status = el('small', { role: 'status' });
+        const add = async color => {
+            const known = new Set(marks.map(m => m.Id));
+            await change('', { method: 'POST', json: { Position: cfi, Percent: here, Version: book.version, Text: text.slice(0, 2000), Color: color } });
+            range.startContainer.ownerDocument.getSelection()?.removeAllRanges();
+            root.querySelector('.auswahl')?.remove();
+            return marks.find(m => !known.has(m.Id));
+        };
+        const bar = el('div', { className: 'auswahl' }, Object.entries(inks).map(([c, name]) => el('button', { className: c, 'aria-label': name + ' markieren', title: name, onclick: () => add(c).catch(failed(status)) })),
+            el('button', { className: 'text', onclick: () => add('gelb').then(edit).catch(failed(status)) }, 'Notiz'), status);
+        // Die Auswahl im Text soll beim Tippen auf die Leiste stehen bleiben.
+        bar.addEventListener('pointerdown', e => e.preventDefault());
+        frame.append(bar);
+    }
+
+    // Liest ab der sichtbaren Stelle mit den Stimmen des Geräts und blättert dabei mit.
+    let reading = 0;
+    const voices = () => on.ReadAloud && 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+    voices();
+    function hush() {
+        if (!reading) return;
+        reading = 0; speechSynthesis.cancel(); root.querySelector('.vorlesen')?.remove();
+        for (const f of stage.querySelectorAll('iframe')) f.contentDocument?.querySelectorAll('[data-vorlesen]').forEach(p => { p.style.outline = ''; delete p.dataset.vorlesen; });
+    }
+    function aloud() {
+        hush();
+        const mine = reading = Date.now(), stopped = () => closed || reading !== mine, wait = ms => new Promise(ok => setTimeout(ok, ms));
+        frame.append(el('div', { className: 'vorlesen' }, el('button', { onclick: hush }, '■ Vorlesen beenden')));
+        const box = (p, f) => { const r = p.getBoundingClientRect(), at = f.getBoundingClientRect(), v = stage.getBoundingClientRect(); return { left: r.left + at.left - v.left, right: r.right + at.left - v.left, top: r.top + at.top - v.top, bottom: r.bottom + at.top - v.top, w: v.width, h: v.height }; };
+        const speak = (words, lang) => new Promise(ok => { const u = new SpeechSynthesisUtterance(words); u.lang = lang; u.onend = ok; u.onerror = ok; speechSynthesis.speak(u); });
+        const spoken = new WeakSet();
+        (async () => {
+            for (let empty = 0; empty < 4 && !stopped();) {
+                let some = false;
+                for (const f of [...stage.querySelectorAll('iframe')]) {
+                    const doc = f.contentDocument, all = [...doc?.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,div') || []].filter(p => p.textContent.trim() && !p.querySelector('h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,div'));
+                    const first = all.findIndex(p => { const q = box(p, f); return !spoken.has(p) && q.right > 4 && q.bottom > 4 && q.left < q.w && q.top < q.h; });
+                    if (first < 0) continue;
+                    some = true;
+                    for (const p of all.slice(first)) {
+                        if (stopped()) return;
+                        // Mitblättern, sobald der Absatz außerhalb des Fensters beginnt.
+                        for (let n = 0, q = box(p, f); n < 20 && !stopped(); n++, q = box(p, f)) {
+                            if (settings.scroll) { if (q.top < 0 || q.bottom > q.h) { stage.scrollBy({ top: q.top - 20 }); await wait(200); } break; }
+                            if (q.left < q.w - 4) break;
+                            await engine?.next(); await wait(150);
+                        }
+                        if (stopped()) return;
+                        spoken.add(p);
+                        p.dataset.vorlesen = '1'; p.style.outline = '2px solid #c5871a';
+                        // Lange Absätze in Sätze teilen, manche Stimmen brechen sonst mittendrin ab.
+                        for (const words of p.textContent.replace(/\s+/g, ' ').trim().match(/.{1,220}(?:[.!?…]["“”»«’]*(?=\s|$)|\s|$)|.{1,220}/gu) || []) {
+                            await speak(words.trim(), doc.documentElement.lang || 'de');
+                            if (stopped()) return;
+                        }
+                        p.style.outline = ''; delete p.dataset.vorlesen;
+                    }
+                    break;
+                }
+                if (percent >= 99) break;
+                // Das Kapitel ist zu Ende: weiter zum nächsten.
+                if (!stopped()) { empty = some ? 0 : empty + 1; await engine?.next(); await wait(700); }
+            }
+            if (!stopped()) hush();
+        })().catch(e => { console.error(e); if (!stopped()) hush(); });
     }
     function look() {
         const apply = () => { keep(); root.className = settings.theme; engine?.style(settings); look(); };
@@ -118,6 +266,10 @@ export async function openReader(book, saved, save, onClose) {
                 settings.scroll = scroll; keep();
                 root.querySelector('.sheet')?.remove(); start();
             } }, label))),
+            ...(on.ComicView && engine?.comic ? [el('p', {}, 'Leserichtung dieser Serie'), el('div', { className: 'set' }, [['Links nach rechts', false], ['Manga: rechts nach links', true]].map(([label, rtl]) => el('button', { 'aria-pressed': String(rtl === !!settings.rtl), onclick: () => { settings.rtl = rtl; keepSeries(); engine.style(settings); look(); } }, label))),
+                el('p', {}, 'Seiten im Querformat'), el('div', { className: 'set' }, [['Einzeln', false], ['Doppelseite', true]].map(([label, double]) => el('button', { 'aria-pressed': String(double === !!settings.double), onclick: () => { settings.double = double; keepSeries(); engine.style(settings); look(); } }, label))),
+                el('p', {}, 'Ränder'), el('div', { className: 'set' }, [['Zeigen', false], ['Abschneiden', true]].map(([label, crop]) => el('button', { 'aria-pressed': String(crop === !!settings.crop), onclick: () => { settings.crop = crop; keepSeries(); engine.style(settings); look(); } }, label)))] : []),
+            ...(engine?.paint && voices().length ? [el('p', {}, 'Vorlesen'), el('div', { className: 'set' }, el('button', { onclick: () => { root.querySelector('.sheet')?.remove(); aloud(); } }, 'Ab hier vorlesen'))] : []),
             el('p', {}, `Größe: ${settings.size} %`),
             el('div', { className: 'set' }, button('Kleiner', 'A−', () => { settings.size = Math.max(70, settings.size - 10); apply(); }), button('Größer', 'A+', () => { settings.size = Math.min(250, settings.size + 10); apply(); })));
     }
@@ -135,7 +287,9 @@ export async function openReader(book, saved, save, onClose) {
             const info = await ready.catch(() => prepare(book));
             if (stale()) return;
             if (info.Kind === 'unknown') throw new Error('format');
-            const context = { stage, settings, saved: position, moved: (w, v) => { if (!stale()) moved(w, v); }, keys, slider, isClosed: stale };
+            if (on.ComicView && !comicView && info.RightToLeft) settings.rtl = true;
+            const context = { marks: () => on.Highlights ? marks.filter(m => m.Text && (m.Version || '') === (book.version || '')) : [], hit: () => hit, selected, edit, stage, settings, saved: position, moved: (w, v) => { if (!stale()) moved(w, v); }, keys, slider, isClosed: stale };
+            root.querySelector('.auswahl')?.remove();
             let made;
             if (info.Kind === 'epub' || info.Kind === 'html') made = await epub(info, context);
             else {
@@ -164,7 +318,7 @@ function gestures(target, engine, offset = () => 0) {
     target.addEventListener('touchend', e => {
         if (x0 === null) return;
         const dx = e.changedTouches[0].screenX - x0, dy = e.changedTouches[0].screenY - y0; x0 = null;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(dy) && engine.canSwipe()) { swiped = Date.now(); dx < 0 ? engine.next() : engine.prev(); }
+        if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(dy) && engine.canSwipe() && !String(target.getSelection?.() ?? '')) { swiped = Date.now(); dx < 0 ? engine.next() : engine.prev(); }
     }, { passive: true });
     target.addEventListener('click', e => {
         if (Date.now() - swiped < 500 || e.target.closest?.('a,button,.sheet') || String(target.getSelection?.() ?? '')) return;
@@ -215,7 +369,84 @@ async function epub(info, c) {
         }
         return out;
     };
-    const shared = { b, sections, weights, before, total, spot, toc, loadSection };
+    // Kapitel nacheinander durchsuchen. Über Absatzgrenzen hinweg gibt es keine Treffer.
+    const search = async (words, onHit) => {
+        for (const [i, s] of sections.entries()) {
+            const doc = await loadSection(s), nodes = [];
+            const walker = doc.createTreeWalker(doc.body || doc.documentElement, 4);
+            let text = '', block = null;
+            while (walker.nextNode()) {
+                const n = walker.currentNode, own = n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,dt,dd,div,body');
+                if (n.parentElement.closest('script,style,title')) continue;
+                if (own !== block) { text += '\u0000'; block = own; }
+                nodes.push([n, text.length]); text += n.data;
+            }
+            const place = at => { const [n, from] = nodes.findLast(x => x[1] <= at); return [n, Math.min(n.length, at - from)]; };
+            for (const m of text.matchAll(words)) {
+                const range = doc.createRange(), last = place(m.index + m[0].length - 1), clean = t => t.replace(/[\u0000\s]+/g, ' ');
+                range.setStart(...place(m.index)); range.setEnd(last[0], last[1] + 1);
+                const go = onHit({ Position: s.cfiFromRange(range), Percent: Math.min(98.9, (before[i] + weights[i] * m.index / text.length) / total * 100),
+                    before: (m.index > 40 ? '…' : '') + clean(text.slice(Math.max(0, m.index - 40), m.index)), match: clean(m[0]), after: clean(text.slice(m.index + m[0].length, m.index + m[0].length + 50)) + '…' });
+                if (!go) return;
+            }
+            // Zwischendurch darf die Oberfläche reagieren.
+            await new Promise(ok => setTimeout(ok));
+        }
+    };
+
+    // Markierungen legt der Browser als Farbe über den Text. Das Buch selbst bleibt unverändert, Stellen verschieben sich nicht.
+    const places = (doc, index) => {
+        const out = [];
+        for (const m of [...c.marks(), ...(c.hit() ? [{ Position: c.hit(), Color: 'suche' }] : [])]) {
+            try { const cfi = new window.ePub.CFI(m.Position); if (cfi.spinePos === index) out.push([m, cfi.toRange(doc)]); } catch { /* Stelle gibt es nicht mehr */ }
+        }
+        return out.filter(x => x[1]);
+    };
+    const paint = (doc, index) => {
+        const w = doc.defaultView;
+        if (!w?.CSS?.highlights) return;
+        if (!doc.getElementById('buecherFarben')) { const style = doc.createElement('style'); style.id = 'buecherFarben'; style.textContent = inkRules; (doc.head || doc.documentElement).append(style); }
+        w.CSS.highlights.clear();
+        for (const [m, range] of places(doc, index)) {
+            if (!w.CSS.highlights.has(m.Color)) w.CSS.highlights.set(m.Color, new w.Highlight());
+            w.CSS.highlights.get(m.Color).add(range);
+        }
+    };
+    // Ein Dreifachklick wählt ganze Elemente aus. Merken lassen sich nur Anfang und Ende im Text.
+    const exact = range => {
+        const doc = range.startContainer.ownerDocument, all = range.commonAncestorContainer, texts = [];
+        if (all.nodeType === 3) return range.cloneRange();
+        const walker = doc.createTreeWalker(all, 4);
+        while (walker.nextNode()) if (range.intersectsNode(walker.currentNode) && walker.currentNode.data.trim()) texts.push(walker.currentNode);
+        const out = doc.createRange();
+        const from = texts.find(n => n !== range.startContainer || n.data.slice(range.startOffset).trim()), to = texts.findLast(n => n !== range.endContainer || n.data.slice(0, range.endOffset).trim());
+        if (!from || !to) return null;
+        out.setStart(from, from === range.startContainer ? range.startOffset : 0);
+        out.setEnd(to, to === range.endContainer ? range.endOffset : to.length);
+        return out.collapsed ? null : out;
+    };
+    const attach = (doc, section) => {
+        let timer;
+        doc.addEventListener('selectionchange', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                if (c.isClosed()) return;
+                const s = doc.getSelection();
+                if (!s?.rangeCount || s.isCollapsed) return c.selected(null);
+                const range = exact(s.getRangeAt(0));
+                if (!range) return c.selected(null);
+                c.selected(range, section.cfiFromRange(range));
+            }, 300);
+        });
+        // Ein Tippen auf eine Markierung öffnet die Notiz, statt zu blättern.
+        doc.addEventListener('click', e => {
+            if (e.target.closest?.('a[href]') || String(doc.getSelection() ?? '')) return;
+            const on = places(doc, section.index).find(([m, range]) => m.Id && [...range.getClientRects()].some(q => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom));
+            if (on) { e.stopImmediatePropagation(); c.edit(on[0]); }
+        });
+        paint(doc, section.index);
+    };
+    const shared = { b, sections, weights, before, total, spot, toc, loadSection, search, paint, attach };
     return c.settings.scroll ? flowing(shared, c) : paged(shared, c, broken);
 }
 
@@ -245,6 +476,7 @@ async function paged(book, c, broken) {
             return r.display(s.cfiFromRange(range));
         },
         toc: () => book.toc(target => r.display(target)),
+        search: book.search, paint: () => r.getContents().forEach(x => book.paint(x.document, x.sectionIndex)),
         style: s => {
             const [bg, fg] = colors[s.theme];
             r.themes.override('background', bg, true); r.themes.override('color', fg, true); r.themes.fontSize(s.size + '%');
@@ -253,6 +485,7 @@ async function paged(book, c, broken) {
     };
     r.hooks.content.register(contents => {
         const doc = contents.document;
+        book.attach(doc, sections.find(s => s.index === contents.sectionIndex));
         gestures(doc, engine, () => doc.defaultView.frameElement.getBoundingClientRect().left);
         doc.addEventListener('keydown', c.keys);
         language(doc, b);
@@ -304,6 +537,14 @@ async function pdf(info) {
     doc.getOutline().then(o => walk(o, 0)).catch(() => {});
     return {
         count: doc.numPages, outline, destroy: () => doc.destroy(),
+        async search(words, onHit) {
+            for (let n = 1; n <= doc.numPages; n++) {
+                const text = (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str + (i.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ');
+                for (const m of text.matchAll(words)) {
+                    if (!onHit({ Position: String(n), Percent: doc.numPages > 1 ? (n - 1) / (doc.numPages - 1) * 100 : 0, before: (m.index > 40 ? '…' : '') + text.slice(Math.max(0, m.index - 40), m.index), match: m[0], after: text.slice(m.index + m[0].length, m.index + m[0].length + 50) + '…' })) return;
+                }
+            }
+        },
         ahead: number => { if (number < doc.numPages) doc.getPage(number + 1).then(p => p.getOperatorList()).catch(() => {}); },
         async draw(number, box, zoom) {
             const page = await doc.getPage(number), one = page.getViewport({ scale: 1 });
@@ -319,7 +560,23 @@ async function pdf(info) {
 
 function comic(info) {
     const names = info.Files.map(f => f.Name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
-    const cache = new Map();
+    const cache = new Map(), cuts = new Map();
+    // Einfarbige Ränder suchen, höchstens ein Viertel je Seite.
+    const margins = (number, img) => {
+        if (cuts.has(number)) return cuts.get(number);
+        const w = 240, h = Math.max(1, Math.round(240 * img.naturalHeight / img.naturalWidth));
+        const canvas = el('canvas', { width: w, height: h }), pen = canvas.getContext('2d', { willReadFrequently: true });
+        pen.drawImage(img, 0, 0, w, h);
+        const d = pen.getImageData(0, 0, w, h).data, light = (x, y) => { const p = (y * w + x) * 4; return (d[p] + d[p + 1] + d[p + 2]) / 3; };
+        const plain = (count, at) => { let sum = 0, off = 0; for (let i = 0; i < count; i++) sum += at(i); sum /= count; for (let i = 0; i < count; i++) if (Math.abs(at(i) - sum) > 28) off++; return off < count * 0.02; };
+        const row = y => plain(w, x => light(x, y)), col = x => plain(h, y => light(x, y));
+        let t = 0, b = h - 1, l = 0, r = w - 1;
+        while (t < h / 4 && row(t)) t++; while (b > h * 3 / 4 && row(b)) b--; while (l < w / 4 && col(l)) l++; while (r > w * 3 / 4 && col(r)) r--;
+        // Leere Seiten bleiben, wie sie sind.
+        const result = t >= h / 4 && l >= w / 4 ? { l: 0, t: 0, w: 1, h: 1 } : { l: l / w, t: t / h, w: (r - l + 1) / w, h: (b - t + 1) / h };
+        cuts.set(number, result);
+        return result;
+    };
     const load = number => {
         if (!cache.has(number)) {
             const img = el('img', { alt: `Seite ${number}`, src: address(info.Ticket, names[number - 1]) });
@@ -333,10 +590,19 @@ function comic(info) {
     };
     return {
         count: names.length, outline: [], destroy: () => cache.clear(),
+        wide: async number => { const img = await load(number); return img.naturalWidth > img.naturalHeight; },
         ahead: number => { for (const n of [number + 1, number + 2]) if (n <= names.length) load(n).catch(() => {}); },
         async draw(number, box, zoom) {
             const img = (await load(number)).cloneNode();
             await img.decode();
+            if (box.crop) {
+                const r = await margins(number, img), w = img.naturalWidth * r.w, h = img.naturalHeight * r.h;
+                const scale = Math.min(box.width / w, box.height / h) * zoom;
+                img.style.cssText = `width:${img.naturalWidth * scale}px;max-width:none;display:block;margin:${-r.t * img.naturalHeight * scale}px 0 0 ${-r.l * img.naturalWidth * scale}px`;
+                const cut = el('div', { className: 'schnitt' }, img);
+                cut.style.cssText = `width:${w * scale}px;height:${h * scale}px;overflow:hidden`;
+                return cut;
+            }
             const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight) * zoom;
             img.style.width = img.naturalWidth * scale + 'px'; img.style.maxWidth = 'none';
             return img;
@@ -347,29 +613,43 @@ function comic(info) {
 async function pages(source, c) {
     let page = Math.min(source.count, Math.max(1, parseInt(c.saved, 10) || 1)), job = 0, timer;
     // Bei PDF und Comics ist 100 % die ganze Seite im Fenster.
-    let zoom = 1;
+    let zoom = 1, shown = 1;
     const sheet = el('div'); c.stage.replaceChildren(sheet); c.stage.classList.add('pages');
     sheet.append(el('p', { className: 'hint' }, 'Seite wird geladen …'));
     const show = async () => {
         const mine = ++job;
-        const node = await source.draw(page, { width: c.stage.clientWidth, height: c.stage.clientHeight }, zoom);
+        const box = { width: c.stage.clientWidth, height: c.stage.clientHeight, crop: c.settings.crop };
+        let node, two = false;
+        // Das Titelbild steht allein, danach gehören 2 und 3, 4 und 5 zusammen. Breite Bilder sind schon Doppelseiten.
+        if (c.settings.double && source.wide && box.width > box.height && page > 1) {
+            page -= page % 2;
+            if (page < source.count && !await source.wide(page) && !await source.wide(page + 1)) {
+                const half = { ...box, width: box.width / 2 };
+                const both = await Promise.all([source.draw(page, half, zoom), source.draw(page + 1, half, zoom)]);
+                node = el('div', { className: 'doppelt' }, c.settings.rtl ? both.reverse() : both);
+                two = true;
+            }
+        }
+        node ??= await source.draw(page, box, zoom);
         if (mine !== job || c.isClosed()) return;
+        shown = two ? 2 : 1;
         sheet.replaceChildren(node); c.stage.scrollTo(0, 0);
-        c.moved(String(page), source.count === 1 ? 100 : (page - 1) / (source.count - 1) * 100);
+        c.moved(String(page), source.count === 1 || page + shown > source.count ? 100 : (page - 1) / (source.count - 1) * 100);
         source.ahead?.(page);
     };
     const go = n => { n = Math.min(source.count, Math.max(1, n)); if (n !== page) { page = n; return show(); } };
     const resize = () => { clearTimeout(timer); timer = setTimeout(show, 200); };
     const engine = {
-        next: () => go(page + 1), prev: () => go(page - 1), canSwipe: () => c.stage.scrollWidth <= c.stage.clientWidth + 2,
+        comic: !!source.wide, search: source.search, next: () => go(page + shown), prev: () => go(page - 1), canSwipe: () => c.stage.scrollWidth <= c.stage.clientWidth + 2,
         seek: v => go(Math.round(v / 100 * (source.count - 1)) + 1),
         toc: () => source.outline.map(o => ({ ...o, go: () => go(o.page) })),
-        style: s => { const z = zoomOf(s.size); if (z !== zoom) { zoom = z; show(); } },
+        style: s => { const z = zoomOf(s.size); zoom = z; show(); },
         destroy: () => { window.removeEventListener('resize', resize); source.destroy(); }
     };
     zoom = zoomOf(c.settings.size);
     window.addEventListener('resize', resize);
-    gestures(c.stage, engine);
+    // Beim Manga liegt die nächste Seite links.
+    gestures(c.stage, { canSwipe: engine.canSwipe, next: () => c.settings.rtl ? engine.prev() : engine.next(), prev: () => c.settings.rtl ? engine.next() : engine.prev() });
     c.slider.disabled = false;
     await show();
     return engine;
@@ -415,6 +695,7 @@ async function flowing(book, c) {
             language(doc, b);
             entry.style = doc.createElement('style'); entry.style.textContent = look(); doc.head.append(entry.style);
             doc.addEventListener('keydown', c.keys);
+            book.attach(doc, sections[i]);
             doc.addEventListener('click', e => {
                 const a = e.target.closest?.('a[href]'); if (!a) return;
                 e.preventDefault();
@@ -508,7 +789,8 @@ async function flowing(book, c) {
     return {
         next: () => step(1), prev: () => step(-1), canSwipe: () => false,
         async seek(v) { const { index, part } = await spot(v / 100 * total); return v >= 100 ? jump(index, () => boxes[index].offsetHeight) : jump(index, () => part < 0.01 ? 0 : part * boxes[index].offsetHeight); },
-        toc: () => book.toc(show), style: restyle,
+        toc: () => book.toc(show), style: restyle, search: book.search,
+        paint: () => { for (const [i, e] of live) { const doc = e.frame?.contentDocument; if (doc?.body) book.paint(doc, sections[i].index); } },
         destroy: () => { clearTimeout(timer); clearTimeout(settle); stage.removeEventListener('scroll', scrolled); for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) stage.removeEventListener(n, release); window.removeEventListener('resize', resize); for (const e of live.values()) e.observer?.disconnect(); live.clear(); b.destroy(); }
     };
 }
@@ -570,7 +852,7 @@ async function strip(source, c) {
     return {
         next: () => step(1), prev: () => step(-1), canSwipe: () => false,
         seek: v => go(Math.round(v / 100 * (source.count - 1)) + 1),
-        toc: () => source.outline.map(o => ({ ...o, go: () => go(o.page) })),
+        search: source.search, toc: () => source.outline.map(o => ({ ...o, go: () => go(o.page) })),
         style: s => { const z = zoomOf(s.size); if (z !== zoom) { zoom = z; redo(); } },
         destroy: () => { clearTimeout(timer); c.stage.removeEventListener('scroll', scrolled); window.removeEventListener('resize', resize); source.destroy(); }
     };

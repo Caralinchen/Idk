@@ -58,6 +58,19 @@ Jeder Benutzer stellt seine Ansicht selbst ein, dafür braucht es keine Adminrec
 
 Blättern oder Scrollen, Farben und Schriftgröße gehören zum Konto und gelten auf allen Geräten. Unter Dashboard → Plugins → Bücherregal legt der Admin nur den Standard für Benutzer fest, die noch nichts gewählt haben.
 
+## Zusatzfunktionen
+
+Jede hat einen eigenen Schalter unter Dashboard → Plugins → Bücherregal. Ausgeschaltet verschwindet nur die Funktion, gespeicherte Lesezeichen und Kommentare bleiben erhalten.
+
+- **Nächster Teil:** Vor und Zurück in der Serie auf der Buchseite, am Ende eines Buchs der Knopf zum nächsten Teil.
+- **Lesezeichen** und **Suche im Buch:** im Reader unter ☰. Gesucht wird in EPUB, HTML und PDF.
+- **Text markieren und Notizen:** Text auswählen und eine Farbe antippen, bei EPUB und HTML. Ein Tippen auf die Markierung öffnet die Notiz. Nur das eigene Konto sieht sie.
+- **Vorlesen:** im Reader unter "Aa", mit den Stimmen des Geräts. Kennt der Browser oder die App keine Stimmen, fehlt der Punkt.
+- **Comic- und Manga-Ansicht:** Leserichtung, Doppelseite im Querformat und Ränder abschneiden, unter "Aa" je Serie und Benutzer. Manga mit passender Angabe in `ComicInfo.xml` (CBZ) beginnen von rechts. Gilt beim Blättern, nicht beim Scrollen.
+- **Lesezeit** und **Tags nach Länge** bei Fanfiction, geschätzt aus der Wortzahl mit 220 Wörtern pro Minute. Die Tags setzt und entfernt der Bibliotheks-Scan.
+- **Lesestatistik:** Lesezeit und ausgelesene Bücher je Monat unter Einstellungen → Bücher lesen, nur für einen selbst sichtbar. Pausen über fünf Minuten zählen nicht.
+- **Fehlende Heft- und Bandnummern nachtragen:** ab Werk aus. Der nächste Scan ergänzt Nummer und Serie bei allen Büchern ohne Nummer. Eigene Angaben bleiben. Bei großen Sammlungen vorher ein Backup machen.
+
 ## Kommentare
 
 Alle Benutzer können Bücher kommentieren und die Kommentare der anderen lesen.
@@ -120,7 +133,7 @@ Das Plugin entscheidet nach ISBN und der Sprachangabe im EPUB. Eine ISBN mit 978
 
 ## Datenschutz
 
-Bücher und Lesestand bleiben auf deinem Server. Für die Metadaten schickt das Plugin ISBN oder Titel und Autor an `services.dnb.de` oder `openlibrary.org`, höchstens eine Anfrage pro Sekunde. Cover kommen von `covers.openlibrary.org`. Wer das nicht möchte, hakt die Downloader nicht an.
+Bücher, Lesestand, Notizen und Statistik bleiben auf deinem Server. Beim Vorlesen spricht der Browser, manche Browser nutzen dafür Stimmen aus dem Internet. Für die Metadaten schickt das Plugin ISBN oder Titel und Autor an `services.dnb.de` oder `openlibrary.org`, höchstens eine Anfrage pro Sekunde. Cover kommen von `covers.openlibrary.org`. Wer das nicht möchte, hakt die Downloader nicht an.
 
 ## Grenzen
 

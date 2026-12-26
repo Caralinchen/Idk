@@ -11,6 +11,9 @@ public sealed record ReaderView(string Mode, string Theme, int Size, bool Own = 
         => new(mode == "scrollen" ? "scrollen" : "blaettern", theme is "sepia" or "dunkel" ? theme : "hell", Math.Clamp(size, 70, 250), own);
 }
 
+/// <summary>Leserichtung und Seitenansicht einer Comicserie.</summary>
+public sealed record SeriesView(bool Rtl, bool Double, bool Crop);
+
 /// <summary>Speichert die Ansicht je Benutzer auf dem Server, damit sie auf allen Geräten gilt.</summary>
 public sealed class ViewStore
 {
@@ -53,6 +56,32 @@ public sealed class ViewStore
 
         return own;
     }
+
+    /// <summary>Liefert die Ansicht einer Serie oder null, wenn der Benutzer nichts gewählt hat.</summary>
+    public SeriesView? GetSeries(Guid userId, string key)
+    {
+        lock (_lock)
+        {
+            return LoadSeries(userId).GetValueOrDefault(key);
+        }
+    }
+
+    public void SetSeries(Guid userId, string key, SeriesView view)
+    {
+        lock (_lock)
+        {
+            var all = LoadSeries(userId);
+            all[key] = view;
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(SeriesFile(userId) + ".neu", JsonSerializer.Serialize(all));
+            File.Move(SeriesFile(userId) + ".neu", SeriesFile(userId), true);
+        }
+    }
+
+    private string SeriesFile(Guid userId) => Path.Combine(_folder, userId.ToString("N") + ".serien.json");
+
+    private Dictionary<string, SeriesView> LoadSeries(Guid userId)
+        => File.Exists(SeriesFile(userId)) ? JsonSerializer.Deserialize<Dictionary<string, SeriesView>>(File.ReadAllText(SeriesFile(userId))) ?? [] : [];
 
     private string FileFor(Guid userId) => Path.Combine(_folder, userId.ToString("N") + ".json");
 }
